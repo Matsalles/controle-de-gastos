@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salles — Controle de gastos</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23326A3B%22/%3E%3Cg%20transform%3D%22translate%2814.5%2012%29%20scale%280.175%29%22%3E%3Cpolyline%20points%3D%22150%2C74%20150%2C32%2052%2C88%20148%2C140%2050%2C196%2050%2C154%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2230%22%20stroke-linejoin%3D%22miter%22%20stroke-miterlimit%3D%224%22/%3E%3C/g%3E%3C/svg%3E" />
+  <meta name="theme-color" content="#326A3B" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Material Design 3 — esquema claro gerado por tons (L*) a partir do verde da logo; contraste conferido pela WCAG
+    tailwind.config = { theme: { extend: {
+      fontFamily: { sans: ['Roboto', 'system-ui', 'sans-serif'] },
+      colors: {
+        // neutral / neutral-variant (superfícies, textos, contornos)
+        // neutral / neutral-variant (M3, matiz 145, tons L*): textos >= 4.5:1
+        slate: { 50:'#EFF5EF', 100:'#E9F0E9', 200:'#DEE4DE', 300:'#BDCABE', 400:'#666C67', 500:'#566157', 600:'#3F493F', 700:'#383D38', 800:'#2D322D', 900:'#181D18', 950:'#0F150F' },
+        // primary
+        // primary (M3, verde da logo, matiz 145): tom 40 = #326A3B
+        indigo: { 50:'#E2F6E3', 100:'#CAEBCC', 200:'#AAD0AC', 400:'#659E6B', 500:'#4B8353', 600:'#326A3B', 700:'#185125', 800:'#003912' },
+        // error (M3 padrão)
+        rose: { 50:'#FCEEEE', 100:'#F9DEDC', 400:'#E46962', 500:'#DC362E', 600:'#B3261E', 700:'#8C1D18', 800:'#601410' },
+        // cor customizada "sucesso" (receitas/positivo) — aproximação, sem harmonização automática
+        emerald: { 50:'#E2F6E3', 100:'#CAEBCC', 200:'#AAD0AC', 400:'#659E6B', 500:'#4B8353', 600:'#326A3B', 700:'#185125', 800:'#003912' },
+        // aviso
+        amber: { 50:'#FFEED9', 100:'#FFDEAE', 400:'#CDA563', 800:'#5E4100' },
+        m3: { primary:'#326A3B', onPrimary:'#FFFFFF', primaryHover:'#185125', secContainer:'#D2E8D3', onSecContainer:'#0E1F0F', surface:'#F5FBF5', containerHigh:'#E3EAE4', outline:'#6F7A6F', outlineVar:'#BDCABE' }
+      },
+      borderRadius: { 'm3-xl': '28px' }
+    } } };
+  </script>
+
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+
+  <!-- PDF.js (Leitura local de faturas PDF no navegador) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap');
+    body { font-family: 'Roboto', system-ui, sans-serif; background-color: #F5FBF5; color: #181D18; }
+    button { letter-spacing: .01em; }
+    /* M3 — outlined text field (tema claro) */
+    :root { color-scheme: light; }
+    /* Foco visível em botões e links (WCAG 2.4.7 / 1.4.11) */
+    button:focus-visible, a:focus-visible, [role=button]:focus-visible { outline: 2px solid #326A3B; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+    input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea {
+      background-color: #FFFFFF !important;
+      color: #181D18 !important;
+      border: 1px solid #6F7A6F !important;   /* M3 outline (NV50): >= 3:1 em todas as superfícies (WCAG 1.4.11) */
+      border-radius: 4px !important;
+      caret-color: #326A3B;
+    }
+    input:hover:not(:focus):not([type=file]), select:hover:not(:focus), textarea:hover:not(:focus) { border-color: #181D18 !important; }
+    input:focus, select:focus, textarea:focus {
+      outline: none !important;
+      border-color: #326A3B !important;       /* primary */
+      box-shadow: inset 0 0 0 1px #326A3B !important; /* borda de 2px no foco */
+    }
+    input::placeholder, textarea::placeholder { color: #566157 !important; opacity: 1; } /* NV40: 6:1 */
+    input:disabled, select:disabled, textarea:disabled { color: rgba(24,29,24,.38) !important; border-color: rgba(24,29,24,.12) !important; }
+    input[type=checkbox], input[type=radio] { accent-color: #326A3B; }
+    label { color: #3F493F; }               /* M3 on-surface-variant: 7:1 ou mais */
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <datalist id="cats"><option value="Moradia"/><option value="Alimentação"/><option value="Transporte"/><option value="Assinaturas"/><option value="Lazer"/><option value="Saúde"/><option value="Educação"/><option value="Serviços"/><option value="Cuidados Pessoais"/><option value="Equipamentos"/><option value="Salário"/><option value="Outros"/></datalist>
+
+  <script>window.safeLS={getItem:k=>{try{return localStorage.getItem(k)}catch(e){return null}},setItem:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},removeItem:k=>{try{localStorage.removeItem(k)}catch(e){}}};</script>
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // =========================================================================
+    // UTILITÁRIOS E DADOS INICIAIS (MODO DEMONSTRAÇÃO)
+    // =========================================================================
+    const formatBRL = (val) => {
+      const num = Number(val) || 0;
+      return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    };
+
+    const getCurrentMonthRef = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const addMonthsToRef = (mesRef, offset) => {
+      const [y, m] = mesRef.split('-').map(Number);
+      const date = new Date(y, m - 1 + offset, 1);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    };
+
+    const formatMonthLabel = (mesRef) => {
+      if (!mesRef) return '';
+      const [y, m] = mesRef.split('-');
+      const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      return `${meses[Number(m) - 1]}/${y}`;
+    };
+
+    const autoCategorize = (desc) => {
+      const d = desc.toUpperCase();
+      if (d.includes('UBER') || d.includes('99') || d.includes('POSTO') || d.includes('ESTACIONAMENTO')) return 'Transporte';
+      if (d.includes('IFOOD') || d.includes('BURGER') || d.includes('RESTAURANTE') || d.includes('MERCADO') || d.includes('CAFE') || d.includes('PADARIA')) return 'Alimentação';
+      if (d.includes('NETFLIX') || d.includes('SPOTIFY') || d.includes('AMAZON') || d.includes('GOOGLE') || d.includes('APPLE') || d.includes('YOUTUBE')) return 'Assinaturas';
+      if (d.includes('STEAM') || d.includes('PLAYSTATION') || d.includes('CINEMA') || d.includes('INGRESSO')) return 'Lazer';
+      if (d.includes('FARMACIA') || d.includes('DROGARIA') || d.includes('CLINICA') || d.includes('LAB')) return 'Saúde';
+      if (d.includes('LIGHT') || d.includes('NATURGY') || d.includes('VIVO') || d.includes('CLARO') || d.includes('ALUGUEL')) return 'Moradia';
+      return 'Outros';
+    };
+
+    const BASE_DEMO_DATA = (mesAtual) => ({
+      cartoes: [
+        { id: 'c1', nome: 'Nubank Ultravioleta', limite: 12000, dia_fechamento: 25, dia_vencimento: 2, cor: '#7c3aed' },
+        { id: 'c2', nome: 'Itaú Visa Infinite', limite: 8500, dia_fechamento: 15, dia_vencimento: 22, cor: '#ea580c' }
+      ],
+      contas_fixas: [
+        { id: 'cf1', mes_ref: mesAtual, descricao: 'Aluguel + Condomínio', categoria: 'Moradia', dia_vencimento: 10, valor_previsto: 2450, valor_pago: 2450, status: 'Pago', data_pagamento: `${mesAtual}-09` },
+        { id: 'cf2', mes_ref: mesAtual, descricao: 'Energia Elétrica (Light)', categoria: 'Moradia', dia_vencimento: 15, valor_previsto: 220, valor_pago: 0, status: 'Pendente', data_pagamento: '' },
+        { id: 'cf3', mes_ref: mesAtual, descricao: 'Gás Encanado (Naturgy)', categoria: 'Moradia', dia_vencimento: 18, valor_previsto: 85, valor_pago: 0, status: 'Pendente', data_pagamento: '' },
+        { id: 'cf4', mes_ref: mesAtual, descricao: 'Internet Fibra + Celular', categoria: 'Serviços', dia_vencimento: 20, valor_previsto: 169.90, valor_pago: 0, status: 'Pendente', data_pagamento: '' },
+        { id: 'cf5', mes_ref: mesAtual, descricao: 'Pós-Graduação', categoria: 'Educação', dia_vencimento: 12, valor_previsto: 590, valor_pago: 590, status: 'Pago', data_pagamento: `${mesAtual}-11` }
+      ],
+      lancamentos: [
+        { id: 'l1', data: `${mesAtual}-05`, mes_ref: mesAtual, descricao: 'Salário Mensal', categoria: 'Salário', tipo: 'Receita', forma_pagamento: 'PIX/TED', cartao: '', parcela: '', valor: 8200, status: 'Confirmado' },
+        { id: 'l2', data: `${mesAtual}-03`, mes_ref: mesAtual, descricao: 'Supermercado Zona Sul', categoria: 'Alimentação', tipo: 'Despesa', forma_pagamento: 'Cartão de Crédito', cartao: 'Nubank Ultravioleta', parcela: '1/1', valor: 482.50, status: 'Fatura Aberta' },
+        { id: 'l3', data: `${mesAtual}-04`, mes_ref: mesAtual, descricao: 'Uber - Corridas Semana', categoria: 'Transporte', tipo: 'Despesa', forma_pagamento: 'Cartão de Crédito', cartao: 'Nubank Ultravioleta', parcela: '1/1', valor: 118.40, status: 'Fatura Aberta' },
+        { id: 'l4', data: `${mesAtual}-06`, mes_ref: mesAtual, descricao: 'Monitor Ultrawide', categoria: 'Equipamentos', tipo: 'Despesa', forma_pagamento: 'Cartão de Crédito', cartao: 'Itaú Visa Infinite', parcela: '3/6', valor: 399.90, status: 'Fatura Aberta' },
+        { id: 'l5', data: `${mesAtual}-07`, mes_ref: mesAtual, descricao: 'Google AI Plus / Assinaturas', categoria: 'Assinaturas', tipo: 'Despesa', forma_pagamento: 'Cartão de Crédito', cartao: 'Nubank Ultravioleta', parcela: '1/1', valor: 96.90, status: 'Fatura Aberta' },
+        { id: 'l6', data: `${mesAtual}-08`, mes_ref: mesAtual, descricao: 'Barbearia (Plano Mensal)', categoria: 'Cuidados Pessoais', tipo: 'Despesa', forma_pagamento: 'PIX', cartao: '', parcela: '', valor: 110.00, status: 'Pago' }
+      ],
+      investimentos: [
+        { id: 'inv1', ativo: 'Tesouro Selic 2031', classe: 'Renda Fixa', objetivo: 'Reserva de Emergência', valor_investido: 18000, saldo_atual: 19450, meta_valor: 25000, ultima_atualizacao: `${mesAtual}-01` },
+        { id: 'inv2', ativo: 'Tesouro IPCA+ 2040', classe: 'Renda Fixa', objetivo: 'Longo Prazo', valor_investido: 6500, saldo_atual: 7120, meta_valor: 20000, ultima_atualizacao: `${mesAtual}-01` },
+        { id: 'inv3', ativo: 'IVVB11 / ETFs Globais', classe: 'Renda Variável', objetivo: 'Patrimônio Dólar', valor_investido: 4200, saldo_atual: 4890, meta_valor: 15000, ultima_atualizacao: `${mesAtual}-01` }
+      ],
+      orcamentos: [
+        { id: 'orc1', categoria: 'Alimentação', limite_mensal: 900 },
+        { id: 'orc2', categoria: 'Transporte', limite_mensal: 300 },
+        { id: 'orc3', categoria: 'Assinaturas', limite_mensal: 150 },
+        { id: 'orc4', categoria: 'Lazer', limite_mensal: 400 },
+        { id: 'orc5', categoria: 'Equipamentos', limite_mensal: 300 }
+      ],
+      emprestimos: [
+        { id: 'emp1', contrato: 'Financiamento Equipamento / Setup', valor_original: 9000, saldo_devedor: 4800, taxa_mensal: 1.25, valor_parcela: 420.50, parcelas_totais: 24, parcelas_pagas: 12, dia_vencimento: 15 }
+      ]
+    });
+
+    // Demonstração com o mês anterior preenchido, para a comparação ter o que mostrar
+    const INITIAL_DEMO_DATA = (mesAtual) => {
+      const d = BASE_DEMO_DATA(mesAtual);
+      const ant = addMonthsToRef(mesAtual, -1);
+      const fat = [0.92, 1.18, 0.85, 1.05, 0.7, 1.3, 0.95, 1.1];
+      const fixasAnt = d.contas_fixas.filter(c => c.mes_ref === mesAtual).map((c, i) => ({ ...c, id: `${c.id}_ant`, mes_ref: ant, status: 'Pago', valor_pago: Number(c.valor_previsto), data_pagamento: `${ant}-${String(Math.min(28, Number(c.dia_vencimento))).padStart(2, '0')}` }));
+      const lancAnt = d.lancamentos.filter(l => l.mes_ref === mesAtual && (!l.parcela || l.parcela === '1/1')).map((l, i) => ({ ...l, id: `${l.id}_ant`, mes_ref: ant, data: `${ant}${String(l.data || '').slice(7) || '-05'}`, valor: l.tipo === 'Receita' ? Number(l.valor) : Number((Number(l.valor) * fat[i % fat.length]).toFixed(2)), status: 'Confirmado' }));
+      return { ...d, contas_fixas: [...fixasAnt, ...d.contas_fixas], lancamentos: [...lancAnt, ...d.lancamentos] };
+    };
+
+    // =========================================================================
+    // COMPONENTE DE GRÁFICO (CHART.JS WRAPPER)
+    // =========================================================================
+    const ICON_PATHS = {
+      'layout-dashboard': 'M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',
+      'calendar-check': 'M8 2v4 M16 2v4 M3 6h18v15H3z M3 10h18 M9 16l2 2 4-4',
+      'credit-card': 'M2 5h20v14H2z M2 10h20',
+      'arrow-left-right': 'M8 3 4 7l4 4 M4 7h16 M16 21l4-4-4-4 M20 17H4',
+      'trending-up': 'M22 7l-8.5 8.5-5-5L2 17 M16 7h6v6',
+      'landmark': 'M3 22h18 M6 18v-7 M10 18v-7 M14 18v-7 M18 18v-7 M12 2l8 5H4z',
+      'settings': 'M4 21v-7 M4 10V3 M12 21v-9 M12 8V3 M20 21v-5 M20 12V3 M1 14h6 M9 8h6 M17 16h6',
+      'chevron-left': 'm15 18-6-6 6-6', 'chevron-right': 'm9 18 6-6-6-6', 'plus': 'M5 12h14 M12 5v14', 'target': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', 'more': 'M4 12h2 M11 12h2 M18 12h2', 'trash': 'M3 6h18 M8 6V4h8v2 M19 6l-1 14H6L5 6 M10 11v6 M14 11v6',
+      'file-up': 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M12 18v-6 M9 15l3-3 3 3'
+    };
+    function Icon({ name }) {
+      return <svg aria-hidden="true" className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={ICON_PATHS[name] || ''} /></svg>;
+    }
+    const CATEGORIAS = ['Moradia', 'Alimentação', 'Transporte', 'Assinaturas', 'Lazer', 'Saúde', 'Educação', 'Serviços', 'Cuidados Pessoais', 'Equipamentos', 'Salário', 'Outros'];
+    // Categorias ativas: vêm dos dados (aba Categorias); sem nada salvo, usa a lista padrão
+    const CATS_FIXAS = ['Outros', 'Salário']; // não removíveis: "Outros" é o destino padrão e "Salário" é de receitas
+    let CATS_ATIVAS = CATEGORIAS;
+    const getCategorias = () => CATS_ATIVAS;
+    const catValue = (v) => { const l = getCategorias(); const c = canon(v); return l.includes(c) ? c : (l.includes('Outros') ? 'Outros' : l[0]); };
+    const canon = (c) => (c === 'Moradia & Contas' ? 'Moradia' : c);
+    function useEscape(fn) {
+      useEffect(() => {
+        const prev = document.activeElement;
+        const box = () => { const all = document.querySelectorAll('[aria-modal="true"]'); return all[all.length - 1]; };
+        const focusables = () => box() ? [...box().querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled) : [];
+        setTimeout(() => { const f = focusables(); const first = f.find(el => el.matches('input, select, textarea')) || f[0]; first && first.focus(); }, 0);
+        const h = (e) => {
+          if (e.key === 'Escape') { fn(); return; }
+          if (e.key !== 'Tab') return;
+          const f = focusables(); if (!f.length) return;
+          const a = f[0], z = f[f.length - 1];
+          if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+          else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+        };
+        window.addEventListener('keydown', h);
+        return () => { window.removeEventListener('keydown', h); prev && prev.focus && prev.focus(); };
+      }, []);
+    }
+    // Resumo de um mês: receitas, despesas comprometidas (lançamentos + fixas + parcelas de empréstimo) e totais por categoria
+    function monthSummary(data, ref) {
+      const l = data.lancamentos.filter(x => x.mes_ref === ref);
+      const f = data.contas_fixas.filter(x => x.mes_ref === ref);
+      const cats = {};
+      const add = (c, v) => { const k = canon(c) || 'Outros'; cats[k] = (cats[k] || 0) + Number(v || 0); };
+      l.filter(x => x.tipo === 'Despesa').forEach(x => add(x.categoria, x.valor));
+      f.forEach(x => add(x.categoria, x.status === 'Pago' ? x.valor_pago : x.valor_previsto));
+      const emp = data.emprestimos.filter(e => Number(e.parcelas_pagas) < Number(e.parcelas_totais)).reduce((a, e) => a + Number(e.valor_parcela || 0), 0);
+      if (emp > 0) cats['Empréstimos'] = (cats['Empréstimos'] || 0) + emp;
+      const receitas = l.filter(x => x.tipo === 'Receita').reduce((a, x) => a + Number(x.valor || 0), 0);
+      const despesas = Object.values(cats).reduce((a, v) => a + v, 0);
+      return { receitas, despesas, cats, hasData: l.length + f.length > 0 };
+    }
+    // Variação em relação ao mês anterior, em texto (não depende de cor)
+    function Delta({ cur, prev, prevOk, prevRef, small }) {
+      const cls = small ? 'text-xs text-slate-600' : 'text-sm text-slate-600 mt-1';
+      if (!prevOk) return <p className={cls}>Sem dados de {formatMonthLabel(prevRef)}</p>;
+      const mes = formatMonthLabel(prevRef).split('/')[0].toLowerCase();
+      if (!prev) return <p className={cls}>{cur > 0 ? `não houve em ${mes}` : '—'}</p>;
+      const d = Math.round((cur - prev) / prev * 100);
+      return <p className={cls}>{d === 0 ? `= igual a ${mes}` : `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}% vs ${mes}`}</p>;
+    }
+
+    const fmtData = (d) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d)) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d;
+
+    function ChartCanvas({ type, data, options, height = 240 }) {
+      const canvasRef = useRef(null);
+      const chartRef = useRef(null);
+
+      useEffect(() => {
+        if (!canvasRef.current) return;
+        if (chartRef.current) chartRef.current.destroy();
+        chartRef.current = new Chart(canvasRef.current, {
+          type,
+          data,
+          options: { responsive: true, maintainAspectRatio: false, ...options }
+        });
+        return () => { if (chartRef.current) chartRef.current.destroy(); };
+      }, [type, JSON.stringify(data), JSON.stringify(options)]);
+
+      return <div style={{ height }}><canvas ref={canvasRef} role="img" aria-label="Gráfico" /></div>;
+    }
+
+    // =========================================================================
+    // MOTOR DE PARSER DE PDF DA FATURA
+    // =========================================================================
+    async function extractTransactionsFromPDF(file, password = '') {
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer, password: password || undefined });
+      const pdf = await loadingTask.promise;
+
+      let fullLines = [];
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        // Agrupa itens por coordenada Y aproximada (mesma linha visual no PDF)
+        const rows = {};
+        textContent.items.forEach(item => {
+          const y = Math.round(item.transform[5] / 4) * 4;
+          if (!rows[y]) rows[y] = [];
+          rows[y].push({ x: item.transform[4], str: item.str });
+        });
+
+        // Ordena de cima para baixo (Y decrescente) e esquerda para direita (X crescente)
+        const sortedYs = Object.keys(rows).map(Number).sort((a, b) => b - a);
+        sortedYs.forEach(y => {
+          const lineStr = rows[y]
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str.trim())
+            .filter(Boolean)
+            .join(' ');
+          if (lineStr) fullLines.push(lineStr);
+        });
+      }
+
+      // Regex para capturar linhas de compra: Data (DD/MM ou DD MMM) + Descrição + Valor (1.234,56)
+      const parsed = [];
+      const lineRegex = /^(\d{2}\/\d{2}|\d{2}\s+[A-Z]{3})\s+(.+?)\s+(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2})$/i;
+      const parcelaRegex = /(\d{1,2}\/\d{1,2})/;
+
+      fullLines.forEach((line, idx) => {
+        const match = line.match(lineRegex);
+        if (match) {
+          const rawDate = match[1];
+          let desc = match[2].trim();
+          const rawVal = match[3].replace(/\./g, '').replace(',', '.');
+          const valor = parseFloat(rawVal);
+
+          // Ignora linhas de pagamento de fatura ou totais
+          if (valor <= 0 || /PAGAMENTO|TOTAL DA FATURA|SALDO ANTERIOR/i.test(desc)) return;
+
+          let parcela = '1/1';
+          const pMatch = desc.match(parcelaRegex);
+          if (pMatch) {
+            parcela = pMatch[1];
+          }
+
+          parsed.push({
+            tempId: `pdf_${idx}_${Date.now()}`,
+            selected: true,
+            rawDate,
+            descricao: desc,
+            categoria: autoCategorize(desc),
+            parcela,
+            valor
+          });
+        }
+      });
+
+      return { transactions: parsed, rawText: fullLines.join('\n') };
+    }
+
+    // =========================================================================
+    // APLICAÇÃO PRINCIPAL
+    // =========================================================================
+    function App() {
+      const [activeTab, setActiveTab] = useState('dashboard');
+      const [mesRef, setMesRef] = useState(getCurrentMonthRef());
+
+      // Configuração Google Sheets
+      const [scriptUrl, setScriptUrl] = useState(() => safeLS.getItem('fin_script_url') || '');
+      const [apiToken, setApiToken] = useState(() => safeLS.getItem('fin_api_token') || '');
+      const [syncStatus, setSyncStatus] = useState('demo'); // 'demo' | 'syncing' | 'synced' | 'error'
+      const [syncMsg, setSyncMsg] = useState('');
+
+      // Estado dos dados
+      const [data, setData] = useState(() => {
+        const cached = safeLS.getItem('fin_cached_data');
+        return cached ? { orcamentos: [], categorias: [], ...JSON.parse(cached) } : INITIAL_DEMO_DATA(getCurrentMonthRef());
+      });
+
+      // Modais
+      const [showTxModal, setShowTxModal] = useState(false);
+      const [dashModo, setDashModo] = useState('mensal');
+      const [showMore, setShowMore] = useState(false);
+      const [showPdfModal, setShowPdfModal] = useState(false);
+
+      // Salva cache local
+      useEffect(() => {
+        safeLS.setItem('fin_cached_data', JSON.stringify(data));
+      }, [data]);
+
+      // Busca dados da planilha se configurado
+      const fetchFromGoogleSheets = async (url = scriptUrl, token = apiToken) => {
+        if (!url || !token) {
+          setSyncStatus('demo');
+          return;
+        }
+        setSyncStatus('syncing');
+        try {
+          const res = await fetch(`${url}?token=${encodeURIComponent(token)}`);
+          const json = await res.json();
+          if (json.status === 'success' && json.data && Object.values(json.data).every(a => !a.length)) {
+            setSyncStatus('synced'); setSyncMsg('Planilha vazia: dados locais mantidos (ainda não enviados)'); return;
+          }
+          if (json.status === 'success' && json.data) {
+            setData({
+              lancamentos: json.data.lancamentos || [],
+              contas_fixas: json.data.contas_fixas || [],
+              cartoes: json.data.cartoes?.length ? json.data.cartoes : INITIAL_DEMO_DATA(mesRef).cartoes,
+              investimentos: json.data.investimentos || [],
+              emprestimos: json.data.emprestimos || [],
+              orcamentos: json.data.orcamentos || [],
+              categorias: json.data.categorias || []
+            });
+            setSyncStatus('synced');
+            setSyncMsg('Sincronizado com Google Sheets');
+          } else {
+            setSyncStatus('error');
+            setSyncMsg(json.message || 'Erro ao ler planilha');
+          }
+        } catch (err) {
+          setSyncStatus('error');
+          setSyncMsg('Falha de conexão com o Script');
+        }
+      };
+
+      useEffect(() => {
+        if (scriptUrl && apiToken) fetchFromGoogleSheets();
+      }, []);
+
+      // Envia mutação para o Google Sheets
+      const postToGoogleSheets = async (payload) => {
+        if (!scriptUrl || !apiToken) return;
+        setSyncStatus('syncing');
+        try {
+          const res = await fetch(scriptUrl, {
+            method: 'POST',
+            body: JSON.stringify({ token: apiToken, ...payload })
+          });
+          const json = await res.json();
+          if (json.status === 'success') {
+            setSyncStatus('synced');
+          } else {
+            setSyncStatus('error');
+            setSyncMsg(json.message || 'Erro ao gravar');
+          }
+        } catch (err) {
+          setSyncStatus('error');
+          setSyncMsg('Erro de rede ao salvar');
+        }
+      };
+
+      // =======================================================================
+      // MÉTRICAS CALCULADAS DO MÊS SELECIONADO
+      // =======================================================================
+      const metrics = useMemo(() => {
+        const lancMes = data.lancamentos.filter(l => l.mes_ref === mesRef);
+        const fixasMes = data.contas_fixas.filter(c => c.mes_ref === mesRef);
+
+        const receitas = lancMes.filter(l => l.tipo === 'Receita').reduce((s, l) => s + Number(l.valor || 0), 0);
+        const despesasAvulsas = lancMes.filter(l => l.tipo === 'Despesa' && l.forma_pagamento !== 'Cartão de Crédito').reduce((s, l) => s + Number(l.valor || 0), 0);
+        const faturaCartoes = lancMes.filter(l => l.tipo === 'Despesa' && l.forma_pagamento === 'Cartão de Crédito').reduce((s, l) => s + Number(l.valor || 0), 0);
+        const totalFixas = fixasMes.reduce((s, c) => s + Number(c.status === 'Pago' ? c.valor_pago : c.valor_previsto || 0), 0);
+
+        const parcelasEmp = data.emprestimos.filter(e => Number(e.parcelas_pagas) < Number(e.parcelas_totais)).reduce((s, e) => s + Number(e.valor_parcela || 0), 0);
+        const totalDespesas = despesasAvulsas + faturaCartoes + totalFixas + parcelasEmp;
+        const saldoMensal = receitas - totalDespesas;
+
+        const totalInvestido = data.investimentos.reduce((s, i) => s + Number(i.saldo_atual || 0), 0);
+        const totalDividas = data.emprestimos.reduce((s, e) => s + Number(e.saldo_devedor || 0), 0);
+        const patrimonioLiquido = totalInvestido - totalDividas;
+
+        return { parcelasEmp, receitas, totalDespesas, faturaCartoes, totalFixas, saldoMensal, totalInvestido, totalDividas, patrimonioLiquido, lancMes, fixasMes };
+      }, [data, mesRef]);
+
+      // =======================================================================
+      // AÇÕES DE NEGÓCIO
+      // =======================================================================
+      const handleToggleContaFixa = async (conta) => {
+        const novoStatus = conta.status === 'Pago' ? 'Pendente' : 'Pago';
+        const valorPago = novoStatus === 'Pago' ? (Number(conta.valor_pago) || Number(conta.valor_previsto)) : 0;
+        const dataPag = novoStatus === 'Pago' ? new Date().toISOString().slice(0, 10) : '';
+
+        setData(prev => ({
+          ...prev,
+          contas_fixas: prev.contas_fixas.map(c => c.id === conta.id ? { ...c, status: novoStatus, valor_pago: valorPago, data_pagamento: dataPag } : c)
+        }));
+
+        await postToGoogleSheets({
+          action: 'update',
+          sheet: 'Contas_Fixas',
+          id: conta.id,
+          updates: { status: novoStatus, valor_pago: valorPago, data_pagamento: dataPag }
+        });
+      };
+
+      const handleReplicateFixasNextMonth = async () => {
+        const nextMes = addMonthsToRef(mesRef, 1);
+        const novas = metrics.fixasMes.map((c, idx) => ({
+          ...c,
+          id: `cf_${Date.now()}_${idx}`,
+          mes_ref: nextMes,
+          valor_pago: 0,
+          status: 'Pendente',
+          data_pagamento: ''
+        }));
+        if (!novas.length) return;
+        if (data.contas_fixas.some(c => c.mes_ref === nextMes)) { setMesRef(nextMes); return; }
+        setData(prev => ({ ...prev, contas_fixas: [...prev.contas_fixas, ...novas] }));
+        await postToGoogleSheets({ action: 'add_many', sheet: 'Contas_Fixas', records: novas });
+        setMesRef(nextMes);
+      };
+
+      const handleAddTransactions = async (newRecords) => {
+        setData(prev => ({ ...prev, lancamentos: [...prev.lancamentos, ...newRecords] }));
+        await postToGoogleSheets({ action: 'add_many', sheet: 'Lancamentos', records: newRecords });
+      };
+
+      const crud = (key, sheet) => ({
+        add: (r) => { setData(p => ({ ...p, [key]: [...p[key], r] })); postToGoogleSheets({ action: 'add', sheet, record: r }); },
+        upd: (r) => { setData(p => ({ ...p, [key]: p[key].map(x => x.id === r.id ? r : x) })); postToGoogleSheets({ action: 'update', sheet, id: r.id, updates: r }); },
+        del: (id) => { setData(p => ({ ...p, [key]: p[key].filter(x => x.id !== id) })); postToGoogleSheets({ action: 'delete', sheet, id }); }
+      });
+      const crudOrc = crud('orcamentos', 'Orcamentos');
+      CATS_ATIVAS = (data.categorias && data.categorias.length) ? data.categorias.map(c => c.nome) : CATEGORIAS;
+      // Primeira alteração: grava a lista padrão inteira na planilha, já com a mudança
+      const semearCategorias = (lista) => {
+        const recs = lista.map((nome, i) => ({ id: `cat_${Date.now()}_${i}`, nome }));
+        setData(p => ({ ...p, categorias: recs }));
+        postToGoogleSheets({ action: 'add_many', sheet: 'Categorias', records: recs });
+      };
+      const addCategoria = (nome) => {
+        if (data.categorias && data.categorias.length) { const r = { id: `cat_${Date.now()}`, nome }; setData(p => ({ ...p, categorias: [...p.categorias, r] })); postToGoogleSheets({ action: 'add', sheet: 'Categorias', record: r }); }
+        else semearCategorias([...CATEGORIAS, nome]);
+      };
+      const delCategoria = (nome) => {
+        const o = (data.orcamentos || []).find(x => x.categoria === nome); if (o) crudOrc.del(o.id);
+        if (data.categorias && data.categorias.length) { const r = data.categorias.find(c => c.nome === nome); if (r) { setData(p => ({ ...p, categorias: p.categorias.filter(c => c.id !== r.id) })); postToGoogleSheets({ action: 'delete', sheet: 'Categorias', id: r.id }); } }
+        else semearCategorias(CATEGORIAS.filter(c => c !== nome));
+      };
+      const crudCard = crud('cartoes', 'Cartoes'), crudEmp = crud('emprestimos', 'Emprestimos'), crudFixa = crud('contas_fixas', 'Contas_Fixas'), crudInv = crud('investimentos', 'Investimentos');
+
+      // =======================================================================
+      // COMPONENTES DE TELA
+      // =======================================================================
+      const navItems = [
+        { id: 'dashboard', label: 'Visão Geral', short: 'Geral', icon: 'layout-dashboard' },
+        { id: 'fixas', label: 'Contas Fixas', short: 'Fixas', icon: 'calendar-check' },
+        { id: 'cartao', label: 'Cartão de Crédito', short: 'Cartão', icon: 'credit-card' },
+        { id: 'extrato', label: 'Extrato', short: 'Extrato', icon: 'arrow-left-right' },
+        { id: 'orcamento', label: 'Orçamento', short: 'Orçam.', icon: 'target' },
+        { id: 'investimentos', label: 'Investimentos', short: 'Invest.', icon: 'trending-up' },
+        { id: 'emprestimos', label: 'Empréstimos', short: 'Dívidas', icon: 'landmark' },
+        { id: 'config', label: 'Planilha & Config', short: 'Config', icon: 'settings' }
+      ];
+
+      return (
+        <div className="min-h-screen flex flex-col md:flex-row">
+          {/* SIDEBAR */}
+          <aside className="w-full md:w-64 bg-slate-50 text-slate-900 flex flex-col justify-between p-4 shrink-0">
+            <div>
+              <div className="flex items-center gap-3 px-2 py-3 border-b border-slate-200">
+                <div className="w-10 h-10 rounded-xl bg-m3-primary flex items-center justify-center shrink-0">
+                  <svg role="img" aria-label="Logo" width="22" height="24" viewBox="0 0 200 220"><polyline points="150,74 150,32 52,88 148,140 50,196 50,154" fill="none" stroke="#FFFFFF" strokeWidth="28" strokeLinejoin="miter" strokeMiterlimit="4" /></svg>
+                </div>
+                <div>
+                  <h1 className="font-bold text-base leading-tight">Salles</h1>
+                  <span className="text-sm text-slate-600">Controle de gastos</span>
+                </div>
+              </div>
+
+              <nav className="hidden md:block mt-6 space-y-1" aria-label="Principal">
+                {navItems.map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-full text-sm font-medium transition ${
+                      activeTab === item.id ? 'bg-m3-secContainer text-m3-onSecContainer font-semibold' : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon name={item.icon} />
+                    {item.label}
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            {/* Status Conexão Google Sheets */}
+            <div className="hidden md:block mt-6 pt-4 border-t border-slate-200 text-xs">
+              <div className="flex items-center gap-2 mb-2">
+                <span className={`w-2.5 h-2.5 rounded-full ${
+                  syncStatus === 'synced' ? 'bg-emerald-400' :
+                  syncStatus === 'syncing' ? 'bg-amber-400 animate-pulse' :
+                  syncStatus === 'error' ? 'bg-rose-500' : 'bg-slate-500'
+                }`}></span>
+                <span className="font-medium text-slate-600">
+                  {syncStatus === 'synced' && 'Google Sheets Conectado'}
+                  {syncStatus === 'syncing' && 'Sincronizando...'}
+                  {syncStatus === 'error' && 'Erro de Sincronização'}
+                  {syncStatus === 'demo' && 'Modo Demonstração'}
+                </span>
+              </div>
+              {syncStatus === 'demo' && (
+                <button onClick={() => setActiveTab('config')} className="text-indigo-600 font-medium hover:underline">
+                  Conectar planilha agora →
+                </button>
+              )}
+              {syncMsg && syncStatus === 'error' && <p className="text-rose-400 mt-1">{syncMsg}</p>}
+            </div>
+          </aside>
+
+          {/* CONTEÚDO PRINCIPAL */}
+          <main className="flex-1 p-4 pb-24 md:p-8 md:pb-8 max-w-7xl mx-auto w-full">
+            {/* TOPBAR COM SELETOR DE MÊS E AÇÃO RÁPIDA */}
+            <header className="flex flex-wrap items-center justify-between gap-4 mb-8">
+              <div>
+                <h2 className="text-2xl font-bold text-slate-900">
+                  {navItems.find(n => n.id === activeTab)?.label}
+                </h2>
+                <p className="text-sm text-slate-500">{syncStatus === 'synced' ? 'Sincronizado com a planilha' : syncStatus === 'demo' ? 'Modo demonstração — dados só neste navegador' : syncStatus === 'syncing' ? 'Sincronizando…' : 'Atenção: há erro de sincronização'}</p>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {/* Navegador de Mês: só nas telas filtradas por mês */}
+                {(['fixas', 'cartao', 'extrato', 'orcamento'].includes(activeTab) || (activeTab === 'dashboard' && dashModo === 'mensal')) && (
+                <div className="flex items-center bg-white border border-slate-300 rounded-full">
+                  <button aria-label="Mês anterior" onClick={() => setMesRef(addMonthsToRef(mesRef, -1))} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-600">
+                    <Icon name="chevron-left" />
+                  </button>
+                  <span className="px-3 font-semibold text-sm text-slate-800 min-w-[90px] text-center">
+                    {formatMonthLabel(mesRef)}
+                  </span>
+                  <button aria-label="Próximo mês" onClick={() => setMesRef(addMonthsToRef(mesRef, 1))} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-600">
+                    <Icon name="chevron-right" />
+                  </button>
+                </div>
+                )}
+
+                <button
+                  onClick={() => setShowTxModal(true)}
+                  className="flex items-center gap-2 bg-m3-primary hover:bg-m3-primaryHover text-white px-5 min-h-[44px] rounded-full text-sm font-medium transition"
+                >
+                  <Icon name="plus" />
+                  <span className="whitespace-nowrap"><span className="sm:hidden">Novo</span><span className="hidden sm:inline">Novo Lançamento</span></span>
+                </button>
+              </div>
+            </header>
+
+            {/* ROTEAMENTO DAS TELAS */}
+            {activeTab === 'dashboard' && <DashboardView metrics={metrics} data={data} mesRef={mesRef} onToggleFixa={handleToggleContaFixa} modo={dashModo} setModo={setDashModo} />}
+            {activeTab === 'fixas' && <ContasFixasView onAddCat={addCategoria} onDelCat={delCategoria} fixas={metrics.fixasMes} mesRef={mesRef} onToggle={handleToggleContaFixa} onReplicate={handleReplicateFixasNextMonth} onDelete={crudFixa.del} onAdd={(item) => {
+              setData(p => ({ ...p, contas_fixas: [...p.contas_fixas, item] }));
+              postToGoogleSheets({ action: 'add', sheet: 'Contas_Fixas', record: item });
+            }} />}
+            {activeTab === 'cartao' && <CartaoView data={data} mesRef={mesRef} onOpenPdf={() => setShowPdfModal(true)} onOpenNewTx={() => setShowTxModal(true)} onAddCard={crudCard.add} onDelCard={crudCard.del} />}
+            {activeTab === 'extrato' && <ExtratoView lancamentos={metrics.lancMes} onDelete={(id) => {
+              setData(p => ({ ...p, lancamentos: p.lancamentos.filter(l => l.id !== id) }));
+              postToGoogleSheets({ action: 'delete', sheet: 'Lancamentos', id });
+            }} />}
+            {activeTab === 'investimentos' && <InvestimentosView investimentos={data.investimentos} onDelete={crudInv.del} onAddOrUpdate={(inv, isNew) => {
+              if (isNew) {
+                setData(p => ({ ...p, investimentos: [...p.investimentos, inv] }));
+                postToGoogleSheets({ action: 'add', sheet: 'Investimentos', record: inv });
+              } else {
+                setData(p => ({ ...p, investimentos: p.investimentos.map(i => i.id === inv.id ? inv : i) }));
+                postToGoogleSheets({ action: 'update', sheet: 'Investimentos', id: inv.id, updates: inv });
+              }
+            }} />}
+            {activeTab === 'emprestimos' && <EmprestimosView emprestimos={data.emprestimos} onAdd={crudEmp.add} onDelete={crudEmp.del} onPayInstallment={(emp) => {
+              const novasPagas = Math.min(Number(emp.parcelas_totais), Number(emp.parcelas_pagas) + 1);
+              const novoSaldo = Math.max(0, Number(emp.saldo_devedor) - Number(emp.valor_parcela));
+              const updated = { ...emp, parcelas_pagas: novasPagas, saldo_devedor: Number(novoSaldo.toFixed(2)) };
+              setData(p => ({ ...p, emprestimos: p.emprestimos.map(e => e.id === emp.id ? updated : e) }));
+              postToGoogleSheets({ action: 'update', sheet: 'Emprestimos', id: emp.id, updates: { parcelas_pagas: novasPagas, saldo_devedor: updated.saldo_devedor } });
+            }} />}
+            {activeTab === 'orcamento' && <OrcamentoView data={data} mesRef={mesRef} onGoFixas={() => setActiveTab('fixas')} onAdd={crudOrc.add} onUpdate={crudOrc.upd} onDelete={crudOrc.del} />}
+            {activeTab === 'config' && (
+              <ConfigView
+                scriptUrl={scriptUrl}
+                apiToken={apiToken}
+                onSave={(url, token) => {
+                  setScriptUrl(url);
+                  setApiToken(token);
+                  safeLS.setItem('fin_script_url', url);
+                  safeLS.setItem('fin_api_token', token);
+                  fetchFromGoogleSheets(url, token);
+                }}
+                onResetDemo={() => {
+                  safeLS.removeItem('fin_cached_data');
+                  setData(INITIAL_DEMO_DATA(mesRef));
+                  setSyncStatus('demo');
+                }}
+              />
+            )}
+          </main>
+
+          <nav aria-label="Navegação" className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-100 border-t border-slate-200" style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}>
+            {showMore && (
+              <div className="absolute bottom-full right-2 mb-2 bg-white border border-slate-300 rounded-xl shadow-lg p-2 w-56">
+                {navItems.slice(4).map(item => (
+                  <button key={item.id} onClick={() => { setActiveTab(item.id); setShowMore(false); }} aria-current={activeTab === item.id ? 'page' : undefined}
+                    className={`w-full flex items-center gap-3 px-3 min-h-[44px] rounded-full text-sm ${activeTab === item.id ? 'bg-m3-secContainer text-m3-onSecContainer font-semibold' : 'text-slate-700 hover:bg-slate-100'}`}>
+                    <Icon name={item.icon} />{item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="flex">
+              {navItems.slice(0, 4).map(item => (
+                <button key={item.id} onClick={() => { setActiveTab(item.id); setShowMore(false); }} aria-current={activeTab === item.id ? 'page' : undefined}
+                  className={`flex-1 flex flex-col items-center gap-1 pt-2 pb-2.5 min-h-[56px] text-xs font-medium ${activeTab === item.id ? 'text-m3-onSecContainer' : 'text-slate-600'}`}>
+                  <span className={`px-5 py-1 rounded-full ${activeTab === item.id ? 'bg-m3-secContainer' : ''}`}><Icon name={item.icon} /></span>{item.short}
+                </button>
+              ))}
+              <button onClick={() => setShowMore(!showMore)} aria-expanded={showMore} aria-label="Mais opções"
+                className={`flex-1 flex flex-col items-center gap-1 pt-2 pb-2.5 min-h-[56px] text-xs font-medium ${navItems.slice(4).some(n => n.id === activeTab) ? 'text-m3-onSecContainer' : 'text-slate-600'}`}>
+                <span className={`px-5 py-1 rounded-full ${navItems.slice(4).some(n => n.id === activeTab) || showMore ? 'bg-m3-secContainer' : ''}`}><Icon name="more" /></span>Mais
+              </button>
+            </div>
+          </nav>
+          {/* MODAL NOVO LANÇAMENTO */}
+          {showTxModal && (
+            <NewTransactionModal
+              mesRef={mesRef}
+              cartoes={data.cartoes}
+              onClose={() => setShowTxModal(false)}
+              onSave={handleAddTransactions}
+            />
+          )}
+
+          {/* MODAL IMPORTAR FATURA PDF */}
+          {showPdfModal && (
+            <PdfInvoiceModal
+              mesRef={mesRef}
+              cartoes={data.cartoes}
+              onClose={() => setShowPdfModal(false)}
+              onImport={handleAddTransactions}
+            />
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 1: DASHBOARD EXECUTIVO
+    // =========================================================================
+    function DashboardView({ metrics, data, mesRef, onToggleFixa, modo, setModo }) {
+      const [ano, setAno] = useState(Number(mesRef.slice(0, 4)));
+      const tab = (m, t) => <button onClick={() => setModo(m)} aria-pressed={modo === m} className={`px-4 py-1.5 rounded-full text-sm font-medium border ${modo === m ? 'bg-m3-secContainer text-m3-onSecContainer border-transparent' : 'bg-white text-slate-600 border-slate-200'}`}>{t}</button>;
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-2">
+            {tab('mensal', 'Mensal')}{tab('anual', 'Anual')}
+            {modo === 'anual' && (
+              <div className="ml-auto flex items-center gap-1 bg-white border border-slate-300 rounded-full">
+                <button aria-label="Ano anterior" onClick={() => setAno(ano - 1)} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-600"><Icon name="chevron-left" /></button>
+                <span className="px-2 text-sm font-semibold tabular-nums">{ano}</span>
+                <button aria-label="Próximo ano" onClick={() => setAno(ano + 1)} className="p-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-600"><Icon name="chevron-right" /></button>
+              </div>
+            )}
+          </div>
+          {modo === 'mensal' ? <DashboardMensal metrics={metrics} data={data} mesRef={mesRef} onToggleFixa={onToggleFixa} /> : <DashboardAnual data={data} ano={ano} parcelasEmp={metrics.parcelasEmp} />}
+        </div>
+      );
+    }
+
+    function DashboardAnual({ data, ano, parcelasEmp }) {
+      const nomes = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const soma = (arr, f) => arr.reduce((a, x) => a + Number(f(x) || 0), 0);
+      const meses = nomes.map((nome, i) => {
+        const ref = `${ano}-${String(i + 1).padStart(2, '0')}`;
+        const l = data.lancamentos.filter(x => x.mes_ref === ref);
+        const receitas = soma(l.filter(x => x.tipo === 'Receita'), x => x.valor);
+        const lanc = soma(l.filter(x => x.tipo === 'Despesa'), x => x.valor);
+        const fixas = soma(data.contas_fixas.filter(c => c.mes_ref === ref), c => c.status === 'Pago' ? c.valor_pago : c.valor_previsto);
+        const despesas = lanc + fixas + parcelasEmp;
+        return { nome, receitas, despesas, saldo: receitas - despesas };
+      });
+      const tot = { receitas: soma(meses, m => m.receitas), despesas: soma(meses, m => m.despesas) };
+      tot.saldo = tot.receitas - tot.despesas;
+      const maxV = Math.max(1, ...meses.map(m => Math.max(m.receitas, m.despesas)));
+      const kpis = [
+        { label: `Receitas ${ano}`, val: tot.receitas, color: 'text-emerald-600' },
+        { label: `Despesas ${ano}`, val: tot.despesas, color: 'text-slate-900' },
+        { label: 'Saldo do ano', val: tot.saldo, color: tot.saldo >= 0 ? 'text-slate-900' : 'text-rose-600' },
+        { label: 'Média mensal de despesas', val: tot.despesas / 12, color: 'text-slate-900' }
+      ];
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {kpis.map((k, i) => (
+              <div key={i} className="bg-white p-5 rounded-xl border border-slate-200">
+                <p className="text-xs font-medium text-slate-500 uppercase tracking-wider">{k.label}</p>
+                <p className={`text-2xl font-bold mt-2 tabular-nums ${k.color}`}>{formatBRL(k.val)}</p>
+              </div>
+            ))}
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-[560px]">
+              <thead className="bg-slate-50 text-slate-500 text-xs uppercase">
+                <tr><th className="p-3.5">Mês</th><th className="p-3.5">Receitas / Despesas</th><th className="p-3.5 text-right">Receitas</th><th className="p-3.5 text-right">Despesas</th><th className="p-3.5 text-right">Saldo</th></tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {meses.map(m => (
+                  <tr key={m.nome}>
+                    <td className="p-3.5 font-medium">{m.nome}</td>
+                    <td className="p-3.5 w-1/3">
+                      <div className="h-2 bg-slate-100 rounded mb-1"><div className="h-2 bg-emerald-500 rounded" style={{ width: `${(m.receitas / maxV) * 100}%` }} /></div>
+                      <div className="h-2 bg-slate-100 rounded"><div className="h-2 bg-slate-500 rounded" style={{ width: `${(m.despesas / maxV) * 100}%` }} /></div>
+                    </td>
+                    <td className="p-3.5 text-right tabular-nums text-emerald-600">{formatBRL(m.receitas)}</td>
+                    <td className="p-3.5 text-right tabular-nums">{formatBRL(m.despesas)}</td>
+                    <td className={`p-3.5 text-right tabular-nums font-semibold ${m.saldo < 0 ? 'text-rose-600' : ''}`}>{formatBRL(m.saldo)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="bg-slate-50 font-bold">
+                <tr><td className="p-3.5" colSpan="2">Total {ano}</td><td className="p-3.5 text-right tabular-nums text-emerald-600">{formatBRL(tot.receitas)}</td><td className="p-3.5 text-right tabular-nums">{formatBRL(tot.despesas)}</td><td className={`p-3.5 text-right tabular-nums ${tot.saldo < 0 ? 'text-rose-600' : ''}`}>{formatBRL(tot.saldo)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+          <p className="text-sm text-slate-600">Barras verdes: receitas; cinza: despesas. As parcelas de empréstimos em aberto são somadas em todos os meses, e meses sem lançamentos aparecem zerados.</p>
+        </div>
+      );
+    }
+
+    // Distribuição por categoria: uma barra de 100% + lista. 4 maiores com cor, o resto em "Outras".
+    // Paleta validada (dataviz validate_palette, modo claro): luminosidade, croma, daltonismo e separação normal OK;
+    // contraste < 3:1 do amarelo compensado pelos rótulos em texto de cada item.
+    const CAT_COLORS = ['#2E8540', '#257DE0', '#F2A600', '#E24D8B'];
+    const OUTRAS_COLOR = '#8A938B';
+    function CategoryBreakdown({ cats, prev, prevRef }) {
+      const [all, setAll] = useState(false);
+      const total = cats.reduce((x, [, v]) => x + v, 0) || 1;
+      const top = cats.slice(0, 4).map(([c, v], i) => ({ c, v, color: CAT_COLORS[i] }));
+      const rest = cats.slice(4);
+      const items = (rest.length ? [...top, { c: `Outras (${rest.length})`, v: rest.reduce((x, [, v]) => x + v, 0), color: OUTRAS_COLOR, outras: true, pv: rest.reduce((x, [c]) => x + (prev.cats[c] || 0), 0) }] : top)
+        .map(it => ({ ...it, pv: it.outras ? it.pv : (prev.cats[it.c] || 0) }));
+      const pct = (v) => Math.round(v / total * 100);
+      return (
+        <div>
+          <p className="text-2xl font-bold tabular-nums text-slate-900">{formatBRL(total)}</p>
+          <p className="text-sm text-slate-600 mb-3">total de despesas do mês</p>
+          <div className="flex h-4 rounded-full overflow-hidden gap-[2px] bg-white" aria-hidden="true">
+            {items.map(it => <div key={it.c} style={{ width: `${Math.max(1, it.v / total * 100)}%`, background: it.color }} title={`${it.c}: ${pct(it.v)}%`} />)}
+          </div>
+          <ul className="mt-4 divide-y divide-slate-100">
+            {items.map(it => (
+              <li key={it.c} className="flex items-center gap-3 py-2.5 text-sm">
+                <span className="w-3 h-3 rounded-full shrink-0" style={{ background: it.color }} aria-hidden="true" />
+                <span className="flex-1 min-w-0"><span className="block truncate text-slate-900">{it.c}</span>{prev.hasData && <Delta small cur={it.v} prev={it.pv} prevOk prevRef={prevRef} />}</span>
+                <span className="tabular-nums text-slate-900 font-medium">{formatBRL(it.v)}</span>
+                <span className="tabular-nums text-slate-600 w-10 text-right">{pct(it.v)}%</span>
+              </li>
+            ))}
+          </ul>
+          {rest.length > 0 && (
+            <div className="mt-1">
+              <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-full px-3 min-h-[44px] -ml-3">
+                {all ? 'Ocultar detalhes' : 'Ver o que está em "Outras"'}
+              </button>
+              {all && (
+                <ul className="mt-1 pl-6 space-y-1.5 text-sm">
+                  {rest.map(([c, v]) => (
+                    <li key={c} className="flex items-center gap-3 text-slate-600">
+                      <span className="flex-1 truncate">{c}</span>
+                      <span className="tabular-nums">{formatBRL(v)}</span>
+                      <span className="tabular-nums w-10 text-right">{pct(v)}%</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function DashboardMensal({ metrics, data, mesRef, onToggleFixa }) {
+      const prevRef = addMonthsToRef(mesRef, -1);
+      const prev = monthSummary(data, prevRef);
+      const refHoje = getCurrentMonthRef();
+      const [yy, mm] = mesRef.split('-').map(Number);
+      const diasMes = new Date(yy, mm, 0).getDate();
+      const diasRest = mesRef === refHoje ? diasMes - new Date().getDate() + 1 : (mesRef > refHoje ? diasMes : 0);
+      const porDia = diasRest === 0 ? 'Mês encerrado'
+        : metrics.saldoMensal > 0 ? `≈ ${formatBRL(metrics.saldoMensal / diasRest)} por dia nos próximos ${diasRest} dias`
+        : 'Sem margem: despesas acima das receitas';
+      const kpis = [
+        { label: 'Saldo previsto do mês', main: true, extra: porDia, val: metrics.saldoMensal, color: metrics.saldoMensal >= 0 ? 'text-slate-900' : 'text-rose-600', bg: 'bg-slate-100' },
+        { label: 'Receitas do Mês', delta: [metrics.receitas, prev.receitas], val: metrics.receitas, color: 'text-emerald-600', bg: 'bg-emerald-50' },
+        { label: 'Despesas do Mês', delta: [metrics.totalDespesas, prev.despesas], val: metrics.totalDespesas, color: 'text-slate-900', bg: 'bg-slate-100' },
+        { label: 'Patrimônio líquido (geral)', val: metrics.patrimonioLiquido, color: 'text-indigo-600', bg: 'bg-indigo-50' }
+      ];
+
+      // Gráfico de categorias do mês
+      const catTotals = {};
+      metrics.lancMes.filter(l => l.tipo === 'Despesa').forEach(l => {
+        catTotals[canon(l.categoria)] = (catTotals[canon(l.categoria)] || 0) + Number(l.valor);
+      });
+      metrics.fixasMes.forEach(f => {
+        catTotals[canon(f.categoria)] = (catTotals[canon(f.categoria)] || 0) + Number(f.status === 'Pago' ? f.valor_pago : f.valor_previsto);
+      });
+      if (metrics.parcelasEmp > 0) catTotals['Empréstimos'] = (catTotals['Empréstimos'] || 0) + metrics.parcelasEmp;
+      const sortedCats = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+
+      return (
+        <div className="space-y-6">
+          {/* KPIs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {kpis.map((k, i) => (
+              <div key={i} className={`p-5 rounded-xl border ${k.main ? 'bg-m3-secContainer border-transparent' : 'bg-white border-slate-200'}`}>
+                <p className="text-xs font-medium text-slate-600 uppercase tracking-wider">{k.label}</p>
+                <p className={`${k.main ? 'text-3xl' : 'text-2xl'} font-bold mt-2 tabular-nums ${k.color}`}>{formatBRL(k.val)}</p>
+                {k.extra && <p className="text-sm text-slate-700 mt-1">{k.extra}</p>}
+                {k.delta && <Delta cur={k.delta[0]} prev={k.delta[1]} prevOk={prev.hasData} prevRef={prevRef} />}
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Distribuição de Gastos */}
+            <div className="bg-white p-5 rounded-xl border border-slate-200 lg:col-span-1">
+              <h3 className="font-semibold text-slate-800 mb-4">Para onde foi o dinheiro</h3>
+              {sortedCats.length > 0 ? <CategoryBreakdown cats={sortedCats} prev={prev} prevRef={prevRef} /> : (
+                <p className="text-sm text-slate-500 py-12 text-center">Sem despesas lançadas neste mês.</p>
+              )}
+            </div>
+
+            {/* Próximos vencimentos */}
+            <ProximosVencimentos data={data} metrics={metrics} mesRef={mesRef} onToggleFixa={onToggleFixa} />
+          </div>
+        </div>
+      );
+    }
+
+    function ProximosVencimentos({ data, metrics, mesRef, onToggleFixa }) {
+      const refHoje = getCurrentMonthRef();
+      const hojeDia = new Date().getDate();
+      const itens = [];
+      metrics.fixasMes.filter(f => f.status !== 'Pago').forEach(f => itens.push({ key: f.id, dia: Number(f.dia_vencimento), titulo: f.descricao, sub: `Conta fixa • ${canon(f.categoria)}`, valor: Number(f.valor_previsto || 0), fixa: f }));
+      data.cartoes.forEach(c => {
+        const v = metrics.lancMes.filter(l => l.tipo === 'Despesa' && l.forma_pagamento === 'Cartão de Crédito' && l.cartao === c.nome).reduce((a, l) => a + Number(l.valor || 0), 0);
+        if (v > 0) itens.push({ key: c.id, dia: Number(c.dia_vencimento), titulo: `Fatura ${c.nome}`, sub: 'Cartão de crédito', valor: v });
+      });
+      data.emprestimos.filter(e => Number(e.parcelas_pagas) < Number(e.parcelas_totais)).forEach(e => itens.push({ key: e.id, dia: Number(e.dia_vencimento), titulo: e.contrato, sub: `Empréstimo • parcela ${Number(e.parcelas_pagas) + 1}/${e.parcelas_totais}`, valor: Number(e.valor_parcela || 0) }));
+      itens.sort((a, b) => a.dia - b.dia);
+      const total = itens.reduce((a, i) => a + i.valor, 0);
+      const mesAbrev = formatMonthLabel(mesRef).split('/')[0].toLowerCase();
+      const situacao = (dia) => {
+        if (mesRef < refHoje) return { txt: 'Vencida', cls: 'bg-rose-50 text-rose-700' };
+        if (mesRef > refHoje) return null;
+        if (dia < hojeDia) return { txt: 'Vencida', cls: 'bg-rose-50 text-rose-700' };
+        if (dia === hojeDia) return { txt: 'Vence hoje', cls: 'bg-amber-50 text-amber-800' };
+        if (dia - hojeDia <= 3) return { txt: `Em ${dia - hojeDia} dia${dia - hojeDia > 1 ? 's' : ''}`, cls: 'bg-amber-50 text-amber-800' };
+        return null;
+      };
+      return (
+        <div className="bg-white p-5 rounded-xl border border-slate-200 lg:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+            <h3 className="font-semibold text-slate-800">Próximos vencimentos</h3>
+            <span className="text-sm text-slate-600">A pagar no mês: <strong className="text-slate-900 tabular-nums">{formatBRL(total)}</strong></span>
+          </div>
+          {itens.length === 0 ? (
+            <p className="text-sm text-slate-600 py-10 text-center">Nada a pagar em {formatMonthLabel(mesRef)}.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {itens.map(it => { const st = situacao(it.dia); return (
+                <li key={it.key} className="py-3 flex items-center gap-4">
+                  <div className="w-12 shrink-0 text-center rounded-lg bg-slate-100 py-1.5" aria-label={`Dia ${it.dia}`}>
+                    <p className="text-lg font-bold leading-none tabular-nums text-slate-900">{String(it.dia).padStart(2, '0')}</p>
+                    <p className="text-xs text-slate-600 mt-0.5">{mesAbrev}</p>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium text-sm text-slate-900 truncate">{it.titulo}</p>
+                    <p className="text-sm text-slate-600 truncate">{it.sub}</p>
+                  </div>
+                  {st && <span className={`text-xs font-medium rounded-full px-2.5 py-1 whitespace-nowrap ${st.cls}`}>{st.txt}</span>}
+                  <span className="font-semibold text-sm tabular-nums whitespace-nowrap">{formatBRL(it.valor)}</span>
+                  {it.fixa && (
+                    <button onClick={() => onToggleFixa(it.fixa)} className="text-sm font-medium rounded-full px-4 min-h-[44px] bg-m3-secContainer text-m3-onSecContainer hover:bg-slate-300 whitespace-nowrap">Dar baixa</button>
+                  )}
+                </li>
+              ); })}
+            </ul>
+          )}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA: ORÇAMENTO POR CATEGORIA
+    // =========================================================================
+    function OrcamentoView({ data, mesRef, onAdd, onUpdate, onDelete, onGoFixas }) {
+      const orc = data.orcamentos || [];
+      const gastos = monthSummary(data, mesRef).cats;
+      const cats = getCategorias().filter(c => c !== 'Salário');
+      const linhas = cats.map(c => ({ c, gasto: gastos[c] || 0, o: orc.find(x => x.categoria === c) }));
+      const comLimite = linhas.filter(l => l.o && Number(l.o.limite_mensal) > 0);
+      const totLim = comLimite.reduce((a, l) => a + Number(l.o.limite_mensal), 0);
+      const totGasto = comLimite.reduce((a, l) => a + l.gasto, 0);
+      const acima = comLimite.filter(l => l.gasto > Number(l.o.limite_mensal)).length;
+      const salvar = (l, valor) => {
+        const v = Number(valor);
+        if (!valor || v <= 0) { if (l.o) onDelete(l.o.id); return; }
+        if (l.o) onUpdate({ ...l.o, limite_mensal: v }); else onAdd({ id: `orc_${Date.now()}`, categoria: l.c, limite_mensal: v });
+      };
+      const ordem = [...linhas].sort((a, b) => (b.o ? b.gasto / b.o.limite_mensal : -1) - (a.o ? a.gasto / a.o.limite_mensal : -1));
+      return (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-5 rounded-xl bg-m3-secContainer">
+              <p className="text-xs font-medium text-slate-600 uppercase tracking-wider">Disponível no orçamento</p>
+              <p className={`text-3xl font-bold mt-2 tabular-nums ${totLim - totGasto < 0 ? 'text-rose-600' : 'text-slate-900'}`}>{formatBRL(totLim - totGasto)}</p>
+              <p className="text-sm text-slate-700 mt-1">{formatBRL(totGasto)} gastos de {formatBRL(totLim)}</p>
+            </div>
+            <div className="p-5 rounded-xl bg-white border border-slate-200">
+              <p className="text-xs font-medium text-slate-600 uppercase tracking-wider">Acima do limite</p>
+              <p className={`text-3xl font-bold mt-2 tabular-nums ${acima ? 'text-rose-600' : 'text-slate-900'}`}>{acima} {acima === 1 ? 'categoria' : 'categorias'}</p>
+              <p className="text-sm text-slate-700 mt-1">{acima ? comLimite.filter(l => l.gasto > Number(l.o.limite_mensal)).map(l => l.c).join(', ') : 'Tudo dentro do planejado'}</p>
+            </div>
+          </div>
+          <p className="text-sm text-slate-600">Defina um limite mensal por categoria. Ele vale para todos os meses; os gastos são os de {formatMonthLabel(mesRef)}. Deixe em branco para remover o limite. Parcelas de empréstimo não entram no orçamento. As categorias são as mesmas das contas fixas: <button type="button" onClick={onGoFixas} className="text-indigo-600 font-medium hover:underline">gerenciar em Contas Fixas</button>.</p>
+          <div className="bg-white rounded-xl border border-slate-200 divide-y divide-slate-100">
+            {ordem.map(l => <OrcamentoLinha key={l.c} l={l} onSave={salvar} />)}
+          </div>
+        </div>
+      );
+    }
+    function OrcamentoLinha({ l, onSave }) {
+      const [v, setV] = useState(l.o ? String(l.o.limite_mensal) : '');
+      useEffect(() => { setV(l.o ? String(l.o.limite_mensal) : ''); }, [l.o && l.o.limite_mensal]);
+      const lim = l.o ? Number(l.o.limite_mensal) : 0;
+      const pct = lim > 0 ? Math.round(l.gasto / lim * 100) : 0;
+      const st = !lim ? null : pct > 100 ? { txt: `Acima em ${formatBRL(l.gasto - lim)}`, bar: 'bg-rose-600', cls: 'bg-rose-50 text-rose-700' }
+        : pct >= 80 ? { txt: `Atenção: ${pct}%`, bar: 'bg-amber-400', cls: 'bg-amber-50 text-amber-800' }
+        : { txt: `${pct}% usado`, bar: 'bg-m3-primary', cls: 'bg-slate-100 text-slate-700' };
+      const commit = () => { if ((l.o ? String(l.o.limite_mensal) : '') !== v) onSave(l, v); };
+      return (
+        <div className="p-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex-1 min-w-[200px]">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-medium text-slate-900">{l.c}</p>
+              {st && <span className={`text-xs font-medium rounded-full px-2.5 py-1 ${st.cls}`}>{st.txt}</span>}
+            </div>
+            {lim > 0 ? (
+              <>
+                <div className="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden"><div className={`h-2 rounded-full ${st.bar}`} style={{ width: `${Math.min(100, pct)}%` }} /></div>
+                <p className="text-sm text-slate-600 mt-1 tabular-nums">{formatBRL(l.gasto)} de {formatBRL(lim)} • {lim - l.gasto >= 0 ? `restam ${formatBRL(lim - l.gasto)}` : 'limite estourado'}</p>
+              </>
+            ) : (
+              <p className="text-sm text-slate-600 mt-1 tabular-nums">Sem limite • gasto no mês: {formatBRL(l.gasto)}</p>
+            )}
+          </div>
+          <form onSubmit={e => { e.preventDefault(); commit(); }} className="flex items-center gap-2">
+            <label className="text-sm text-slate-600" htmlFor={`lim-${l.c}`}>Limite (R$)</label>
+            <input id={`lim-${l.c}`} type="number" min="0" step="10" value={v} onChange={e => setV(e.target.value)} onBlur={commit} placeholder="—" className="border rounded px-3 py-2 text-sm w-28" />
+          </form>
+
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 2: CONTAS FIXAS
+    // =========================================================================
+    // Lista única de categorias (contas fixas, lançamentos e orçamento)
+    function CategoriasManager({ onAdd, onDel }) {
+      const [nova, setNova] = useState('');
+      const [erro, setErro] = useState('');
+      const cats = getCategorias();
+      const adicionar = (e) => {
+        e.preventDefault();
+        const n = nova.trim().replace(/\s+/g, ' ');
+        if (!n) return;
+        if (cats.some(c => c.toLowerCase() === n.toLowerCase())) { setErro(`"${n}" já existe.`); return; }
+        onAdd(n); setNova(''); setErro('');
+      };
+      return (
+        <section className="bg-white rounded-xl border border-slate-200 p-5" aria-labelledby="cat-title">
+          <h3 id="cat-title" className="font-semibold text-slate-800">Categorias</h3>
+          <p className="text-sm text-slate-600 mt-1">Usadas nas contas fixas, nos lançamentos e no orçamento. Remover uma categoria não altera lançamentos já feitos. "Outros" e "Salário" são fixas.</p>
+          <ul className="flex flex-wrap gap-2 mt-4">
+            {cats.map(c => (
+              <li key={c} className="flex items-center gap-1 rounded-full border border-slate-300 pl-4 pr-1 min-h-[44px] text-sm text-slate-900">
+                {c}
+                {CATS_FIXAS.includes(c) ? <span className="pr-3" /> : (
+                  <ConfirmBtn label="" ariaLabel={`Remover categoria ${c}`} nome={c} aviso="A categoria sai das opções do app e o limite de orçamento dela é apagado. Contas e lançamentos já feitos continuam com essa categoria." onConfirm={() => onDel(c)} />
+                )}
+              </li>
+            ))}
+          </ul>
+          <form onSubmit={adicionar} className="mt-4 flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[200px] max-w-sm">
+              <label htmlFor="nova-cat" className="block text-sm font-medium text-slate-600 mb-1">Nova categoria</label>
+              <input id="nova-cat" value={nova} onChange={e => { setNova(e.target.value); setErro(''); }} maxLength={40} placeholder="Ex: Pets" aria-describedby="nova-cat-msg" className="w-full border rounded px-3 py-2 text-sm" />
+            </div>
+            <button className="bg-m3-primary hover:bg-m3-primaryHover text-white px-5 min-h-[44px] rounded-full text-sm font-medium">Adicionar categoria</button>
+            <p id="nova-cat-msg" role="status" className="w-full text-sm text-rose-700">{erro}</p>
+          </form>
+        </section>
+      );
+    }
+
+    function ContasFixasView({ fixas, mesRef, onToggle, onReplicate, onAdd, onDelete, onAddCat, onDelCat }) {
+      const [desc, setDesc] = useState('');
+      const [cat, setCat] = useState('Moradia');
+      const [dia, setDia] = useState(10);
+      const [valor, setValor] = useState('');
+
+      const handleCreate = (e) => {
+        e.preventDefault();
+        if (!desc || !valor) return;
+        onAdd({
+          id: `cf_${Date.now()}`,
+          mes_ref: mesRef,
+          descricao: desc,
+          categoria: cat,
+          dia_vencimento: Number(dia),
+          valor_previsto: Number(valor),
+          valor_pago: 0,
+          status: 'Pendente',
+          data_pagamento: ''
+        });
+        setDesc('');
+        setValor('');
+      };
+
+      return (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl border border-slate-200">
+            <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-3 flex-1">
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Descrição</label>
+                <input value={desc} onChange={e => setDesc(e.target.value)} placeholder="Ex: Internet" className="border rounded px-3 py-1.5 text-sm" required />
+              </div>
+              <div>
+                <label htmlFor="fixa-cat" className="block text-sm font-medium text-slate-600 mb-1">Categoria</label>
+                <select id="fixa-cat" value={catValue(cat)} onChange={e => setCat(e.target.value)} className="border rounded px-3 py-1.5 text-sm w-44 bg-white">
+                  {getCategorias().filter(c => c !== 'Salário').map(c => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Dia Venc.</label>
+                <input type="number" min="1" max="31" value={dia} onChange={e => setDia(e.target.value)} className="border rounded px-3 py-1.5 text-sm w-20" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Valor (R$)</label>
+                <input type="number" step="0.01" value={valor} onChange={e => setValor(e.target.value)} placeholder="0,00" className="border rounded px-3 py-1.5 text-sm w-28" required />
+              </div>
+              <button type="submit" className="bg-m3-primary hover:bg-m3-primaryHover text-white px-4 py-1.5 rounded-full text-sm font-medium">
+                Adicionar
+              </button>
+            </form>
+
+            <button onClick={onReplicate} className="text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 px-3 py-2 rounded-full border border-indigo-200">
+              Replicar para {formatMonthLabel(addMonthsToRef(mesRef, 1))} →
+            </button>
+          </div>
+
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-[560px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5">Conta</th>
+                  <th className="p-3.5">Categoria</th>
+                  <th className="p-3.5">Vencimento</th>
+                  <th className="p-3.5 text-right">Valor</th>
+                  <th className="p-3.5 text-right">Ação</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {fixas.map(c => (
+                  <tr key={c.id} className="hover:bg-slate-50/70">
+                    <td className="p-3.5">
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        c.status === 'Pago' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                      }`}>
+                        {c.status}
+                      </span>
+                    </td>
+                    <td className="p-3.5 font-medium text-slate-800">{c.descricao}</td>
+                    <td className="p-3.5 text-slate-500">{c.categoria}</td>
+                    <td className="p-3.5 text-slate-500">Dia {c.dia_vencimento}</td>
+                    <td className="p-3.5 text-right font-semibold tabular-nums">{formatBRL(c.valor_previsto)}</td>
+                    <td className="p-3.5 text-right">
+                      <button onClick={() => onToggle(c)} className={`text-sm font-medium rounded-full px-4 min-h-[44px] ${c.status === 'Pago' ? 'text-slate-600 hover:bg-slate-100' : 'bg-m3-secContainer text-m3-onSecContainer hover:bg-slate-300'}`}>
+                        {c.status === 'Pago' ? 'Desfazer' : 'Marcar Pago'}
+                      </button>
+                      <span className="ml-1"><ConfirmBtn nome={c.descricao} onConfirm={() => onDelete(c.id)} /></span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <CategoriasManager onAdd={onAddCat} onDel={onDelCat} />
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 3: CARTÃO DE CRÉDITO (COM BOTÃO DE UPLOAD PDF)
+    // =========================================================================
+    function CartaoView({ data, mesRef, onOpenPdf, onOpenNewTx, onAddCard, onDelCard }) {
+      const [selectedCard, setSelectedCard] = useState('ALL');
+
+      const itensFatura = data.lancamentos.filter(l =>
+        l.mes_ref === mesRef &&
+        l.forma_pagamento === 'Cartão de Crédito' &&
+        (selectedCard === 'ALL' || l.cartao === selectedCard)
+      );
+
+      const totalFatura = itensFatura.reduce((s, l) => s + Number(l.valor || 0), 0);
+
+      // Totais por categoria na fatura
+      const porCat = {};
+      itensFatura.forEach(i => { porCat[i.categoria] = (porCat[i.categoria] || 0) + Number(i.valor); });
+
+      return (
+        <div className="space-y-6">
+          {/* Barra Superior de Cartões e Botão PDF */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap gap-2">
+              <button
+                onClick={() => setSelectedCard('ALL')}
+                className={`px-3.5 py-1.5 rounded-full text-sm font-medium border ${
+                  selectedCard === 'ALL' ? 'bg-m3-secContainer text-m3-onSecContainer border-transparent' : 'bg-white text-slate-600 border-slate-200'
+                }`}
+              >
+                Todos os Cartões
+              </button>
+              {data.cartoes.map(c => (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedCard(c.nome)}
+                  className={`px-3.5 py-1.5 rounded-full text-sm font-medium border ${
+                    selectedCard === c.nome ? 'bg-m3-secContainer text-m3-onSecContainer border-transparent' : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {c.nome}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={onOpenPdf}
+                className="flex items-center gap-2 bg-m3-primary hover:bg-m3-primaryHover text-white px-4 py-2 rounded-full text-sm font-medium transition"
+              >
+                <Icon name="file-up" />
+                Importar Fatura (.PDF)
+              </button>
+              <button
+                onClick={onOpenNewTx}
+                className="bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 px-3.5 py-2 rounded-full text-sm font-medium"
+              >
+                + Compra Manual
+              </button>
+            </div>
+          </div>
+
+          <NewCardForm onAdd={onAddCard} />
+          {/* Cards de Limite */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {data.cartoes.map(c => {
+              const gastoCartao = data.lancamentos
+                .filter(l => l.mes_ref === mesRef && l.cartao === c.nome)
+                .reduce((s, l) => s + Number(l.valor || 0), 0);
+              const pct = c.limite > 0 ? Math.min(100, Math.round((gastoCartao / c.limite) * 100)) : 0;
+              return (
+                <div key={c.id} className="bg-white p-5 rounded-xl border border-slate-200">
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Cartão de Crédito</span>
+                      <h4 className="font-bold text-lg text-slate-900">{c.nome}</h4>
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <span className="text-xs bg-slate-100 px-2.5 py-1 rounded text-slate-600">
+                        Fecha dia {c.dia_fechamento} • Vence dia {c.dia_vencimento}
+                      </span>
+                      <ConfirmBtn nome={c.nome} aviso="O cartão será removido. Lançamentos já feitos nele permanecem no extrato." onConfirm={() => onDelCard(c.id)} />
+                    </div>
+                  </div>
+                  <div className="mt-4 flex justify-between text-sm">
+                    <span className="text-slate-500">Fatura {formatMonthLabel(mesRef)}: <strong className="text-slate-900">{formatBRL(gastoCartao)}</strong></span>
+                    <span className="text-slate-500">Limite: {formatBRL(c.limite)}</span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full mt-2 overflow-hidden">
+                    <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${pct}%` }}></div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tabela Detalhada da Fatura */}
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-slate-50/50">
+              <h3 className="font-semibold text-slate-800">Lançamentos da Fatura ({itensFatura.length})</h3>
+              <span className="font-bold text-base text-slate-900 tabular-nums">Total: {formatBRL(totalFatura)}</span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm min-w-[560px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="p-3.5">Data</th>
+                    <th className="p-3.5">Estabelecimento</th>
+                    <th className="p-3.5">Cartão</th>
+                    <th className="p-3.5">Categoria</th>
+                    <th className="p-3.5">Parcela</th>
+                    <th className="p-3.5 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {itensFatura.length === 0 ? (
+                    <tr><td colSpan="6" className="p-8 text-center text-slate-500">Nenhum lançamento nesta fatura. Clique em "Importar Fatura (.PDF)" para preencher automaticamente.</td></tr>
+                  ) : (
+                    itensFatura.map(item => (
+                      <tr key={item.id} className="hover:bg-slate-50">
+                        <td className="p-3.5 text-slate-500 tabular-nums">{fmtData(item.data)}</td>
+                        <td className="p-3.5 font-medium text-slate-800">{item.descricao}</td>
+                        <td className="p-3.5 text-slate-500 text-xs">{item.cartao}</td>
+                        <td className="p-3.5"><span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs">{item.categoria}</span></td>
+                        <td className="p-3.5 text-slate-500 text-xs">{item.parcela || '1/1'}</td>
+                        <td className="p-3.5 text-right font-semibold tabular-nums">{formatBRL(item.valor)}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // MODAL DE UPLOAD E REVISÃO DE FATURA PDF
+    // =========================================================================
+    function PdfInvoiceModal({ mesRef, cartoes, onClose, onImport }) {
+      useEscape(onClose);
+      const [selectedCard, setSelectedCard] = useState(cartoes[0]?.nome || 'Cartão Principal');
+      const [password, setPassword] = useState('');
+      const [extracted, setExtracted] = useState([]);
+      const [rawText, setRawText] = useState('');
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState('');
+
+      const handleFileChange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        setLoading(true);
+        setError('');
+        try {
+          const result = await extractTransactionsFromPDF(file, password);
+          setExtracted(result.transactions);
+          setRawText(result.rawText);
+          if (result.transactions.length === 0) {
+            setError('Não identificamos linhas no formato padrão automaticamente. Confira o texto extraído abaixo ou ajuste manualmente.');
+          }
+        } catch (err) {
+          setError('Erro ao ler PDF. Se o arquivo tiver senha (ex: primeiros dígitos do CPF), preencha o campo de senha acima e selecione o arquivo novamente.');
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const toggleRow = (tempId) => {
+        setExtracted(prev => prev.map(item => item.tempId === tempId ? { ...item, selected: !item.selected } : item));
+      };
+
+      const updateField = (tempId, field, value) => {
+        setExtracted(prev => prev.map(item => item.tempId === tempId ? { ...item, [field]: value } : item));
+      };
+
+      const handleConfirm = () => {
+        const chosen = extracted.filter(i => i.selected);
+        const records = chosen.map((item, idx) => ({
+          id: `pdf_${Date.now()}_${idx}`,
+          data: `${mesRef}-01`,
+          mes_ref: mesRef,
+          descricao: item.descricao,
+          categoria: item.categoria,
+          tipo: 'Despesa',
+          forma_pagamento: 'Cartão de Crédito',
+          cartao: selectedCard,
+          parcela: item.parcela,
+          valor: Number(item.valor),
+          status: 'Fatura Aberta'
+        }));
+        onImport(records);
+        onClose();
+      };
+
+      return (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-m3-containerHigh rounded-m3-xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex justify-between items-center">
+              <div>
+                <h3 className="font-bold text-lg text-slate-900">Importar Fatura em PDF</h3>
+                <p className="text-sm text-slate-600">Leitura 100% local no seu navegador — seus dados só vão para sua planilha após confirmação.</p>
+              </div>
+              <button onClick={onClose} aria-label="Fechar" className="p-2 text-slate-500 hover:text-slate-700 text-xl font-bold">&times;</button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 flex-1">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Cartão de Destino</label>
+                  <select value={selectedCard} onChange={e => setSelectedCard(e.target.value)} className="w-full border rounded px-3 py-2 text-sm bg-white">
+                    {cartoes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Senha do PDF (opcional)</label>
+                  <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Ex: 6 primeiros dígitos CPF" className="w-full border rounded px-3 py-2 text-sm bg-white" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Arquivo da Fatura (.pdf)</label>
+                  <input type="file" accept="application/pdf" onChange={handleFileChange} className="w-full text-sm file:mr-3 file:py-1.5 file:px-3 file:rounded file:border-0 file:bg-m3-primary file:text-white hover:file:bg-m3-primaryHover file:rounded-full" />
+                </div>
+              </div>
+
+              {loading && <p className="text-sm text-indigo-600 font-medium animate-pulse">Extraindo lançamentos do PDF...</p>}
+              {error && <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">{error}</div>}
+
+              {extracted.length > 0 && (
+                <div>
+                  <div className="flex justify-between items-center mb-2">
+                    <span className="text-xs font-semibold text-slate-600">
+                      {extracted.filter(i => i.selected).length} de {extracted.length} itens selecionados
+                    </span>
+                    <span className="text-xs font-bold text-slate-800">
+                      Total Selecionado: {formatBRL(extracted.filter(i => i.selected).reduce((s, i) => s + Number(i.valor), 0))}
+                    </span>
+                  </div>
+                  <div className="border rounded-xl overflow-hidden max-h-72 overflow-y-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="bg-slate-100 text-slate-600 sticky top-0">
+                        <tr>
+                          <th className="p-2.5 w-8"></th>
+                          <th className="p-2.5">Data</th>
+                          <th className="p-2.5">Descrição</th>
+                          <th className="p-2.5">Categoria</th>
+                          <th className="p-2.5">Parcela</th>
+                          <th className="p-2.5 text-right">Valor (R$)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {extracted.map(item => (
+                          <tr key={item.tempId} className={item.selected ? 'bg-white' : 'bg-slate-50 opacity-50'}>
+                            <td className="p-2.5">
+                              <input type="checkbox" checked={item.selected} onChange={() => toggleRow(item.tempId)} />
+                            </td>
+                            <td className="p-2.5 text-slate-500">{item.rawDate}</td>
+                            <td className="p-2.5">
+                              <input value={item.descricao} onChange={e => updateField(item.tempId, 'descricao', e.target.value)} className="w-full border-b border-transparent focus:border-indigo-400 outline-none" />
+                            </td>
+                            <td className="p-2.5">
+                              <select aria-label="Categoria" value={catValue(item.categoria)} onChange={e => updateField(item.tempId, 'categoria', e.target.value)} className="w-36 border rounded px-1.5 py-1 bg-white">{getCategorias().map(c => <option key={c} value={c}>{c}</option>)}</select>
+                            </td>
+                            <td className="p-2.5 text-slate-500">{item.parcela}</td>
+                            <td className="p-2.5 text-right font-semibold tabular-nums">{formatBRL(item.valor)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 border-t border-slate-200 flex justify-end gap-3 bg-slate-50">
+              <button onClick={onClose} className="px-4 py-2 text-sm text-slate-600 hover:bg-slate-200 rounded-full">Cancelar</button>
+              <button
+                disabled={extracted.filter(i => i.selected).length === 0}
+                onClick={handleConfirm}
+                className="px-5 py-2 text-sm font-medium bg-m3-primary hover:bg-m3-primaryHover disabled:opacity-40 text-white rounded-full"
+              >
+                Confirmar e Enviar para Planilha
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 4: OUTRAS CONTAS / EXTRATO PIX E DÉBITO
+    // =========================================================================
+
+    function ConfirmBtn({ onConfirm, nome, aviso, label = 'Excluir', ariaLabel }) {
+      const [open, setOpen] = useState(false);
+      const cancelRef = useRef(null);
+      useEffect(() => {
+        if (!open) return;
+        cancelRef.current && cancelRef.current.focus();
+        const h = (e) => { if (e.key === 'Escape') setOpen(false); };
+        window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h);
+      }, [open]);
+      const dialog = open && ReactDOM.createPortal(
+        <div role="alertdialog" aria-modal="true" aria-labelledby="del-title" className="fixed inset-0 z-[60] bg-black/40 flex items-center justify-center p-4" onClick={() => setOpen(false)}>
+          <div className="bg-m3-containerHigh rounded-m3-xl shadow-xl w-full max-w-sm p-6" onClick={e => e.stopPropagation()}>
+            <div className="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mb-4"><Icon name="trash" /></div>
+            <h3 id="del-title" className="text-lg font-bold text-slate-900">Excluir {nome ? `“${nome}”` : 'este item'}?</h3>
+            <p className="text-sm text-slate-600 mt-2">{aviso || 'Esta ação não pode ser desfeita.'}</p>
+            <div className="flex gap-3 mt-6">
+              <button ref={cancelRef} type="button" onClick={() => setOpen(false)} className="flex-1 px-4 py-2 rounded-full text-sm font-medium border border-slate-300 text-slate-700 hover:bg-slate-50">Cancelar</button>
+              <button type="button" onClick={() => { setOpen(false); onConfirm(); }} className="flex-1 px-4 py-2 rounded-full text-sm font-medium bg-rose-600 hover:bg-rose-700 text-white">Excluir</button>
+            </div>
+          </div>
+        </div>, document.body);
+      return (<>
+        <button type="button" aria-label={ariaLabel} onClick={() => setOpen(true)} className={`inline-flex items-center justify-center gap-1.5 text-sm font-medium text-rose-600 hover:bg-rose-50 rounded-full min-h-[44px] ${label ? 'px-3' : 'min-w-[44px]'}`}><Icon name="trash" />{label}</button>
+        {dialog}
+      </>);
+    }
+    function NewCardForm({ onAdd }) {
+      const [f, setF] = useState({ nome: '', limite: '', dia_fechamento: 25, dia_vencimento: 5 });
+      const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+      const submit = (e) => { e.preventDefault(); if (!f.nome || !f.limite) return;
+        onAdd({ id: `c_${Date.now()}`, nome: f.nome.trim(), limite: Number(f.limite), dia_fechamento: Number(f.dia_fechamento), dia_vencimento: Number(f.dia_vencimento), cor: '#6366f1' });
+        setF({ nome: '', limite: '', dia_fechamento: 25, dia_vencimento: 5 }); };
+      const inp = 'border rounded-full px-3 py-1.5 text-sm';
+      return (<form onSubmit={submit} className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-end gap-3">
+        <label className="text-sm text-slate-600">Novo cartão<input value={f.nome} onChange={set('nome')} placeholder="Nome" className={`${inp} block mt-1`} required /></label>
+        <label className="text-sm text-slate-600">Limite<input type="number" step="0.01" value={f.limite} onChange={set('limite')} className={`${inp} block mt-1 w-28`} required /></label>
+        <label className="text-sm text-slate-600">Fecha dia<input type="number" min="1" max="31" value={f.dia_fechamento} onChange={set('dia_fechamento')} className={`${inp} block mt-1 w-20`} /></label>
+        <label className="text-sm text-slate-600">Vence dia<input type="number" min="1" max="31" value={f.dia_vencimento} onChange={set('dia_vencimento')} className={`${inp} block mt-1 w-20`} /></label>
+        <button className="bg-m3-primary hover:bg-m3-primaryHover text-white px-4 py-1.5 rounded-full text-sm font-medium">+ Cartão</button></form>);
+    }
+    function NewLoanForm({ onAdd }) {
+      const e0 = { contrato: '', valor_original: '', taxa_mensal: '', valor_parcela: '', parcelas_totais: '', parcelas_pagas: 0, dia_vencimento: 10 };
+      const [f, setF] = useState(e0);
+      const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+      const submit = (e) => { e.preventDefault(); const n = Number, tot = n(f.parcelas_totais), pagas = n(f.parcelas_pagas), par = n(f.valor_parcela);
+        if (!f.contrato || !tot || !par) return;
+        onAdd({ id: `emp_${Date.now()}`, contrato: f.contrato.trim(), valor_original: n(f.valor_original) || par * tot, saldo_devedor: Number((par * Math.max(0, tot - pagas)).toFixed(2)), taxa_mensal: n(f.taxa_mensal), valor_parcela: par, parcelas_totais: tot, parcelas_pagas: pagas, dia_vencimento: n(f.dia_vencimento) });
+        setF(e0); };
+      const inp = 'border rounded-full px-3 py-1.5 text-sm block mt-1';
+      return (<form onSubmit={submit} className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-end gap-3">
+        <label className="text-sm text-slate-600">Novo empréstimo<input value={f.contrato} onChange={set('contrato')} placeholder="Contrato" className={inp} required /></label>
+        <label className="text-sm text-slate-600">Parcela (R$)<input type="number" step="0.01" value={f.valor_parcela} onChange={set('valor_parcela')} className={`${inp} w-28`} required /></label>
+        <label className="text-sm text-slate-600">Total parcelas<input type="number" min="1" value={f.parcelas_totais} onChange={set('parcelas_totais')} className={`${inp} w-24`} required /></label>
+        <label className="text-sm text-slate-600">Já pagas<input type="number" min="0" value={f.parcelas_pagas} onChange={set('parcelas_pagas')} className={`${inp} w-20`} /></label>
+        <label className="text-sm text-slate-600">Taxa % a.m.<input type="number" step="0.01" value={f.taxa_mensal} onChange={set('taxa_mensal')} className={`${inp} w-24`} /></label>
+        <label className="text-sm text-slate-600">Vence dia<input type="number" min="1" max="31" value={f.dia_vencimento} onChange={set('dia_vencimento')} className={`${inp} w-20`} /></label>
+        <button className="bg-m3-primary hover:bg-m3-primaryHover text-white px-4 py-1.5 rounded-full text-sm font-medium">+ Empréstimo</button></form>);
+    }
+    function SaldoEditor({ inv, onSave }) {
+      const [v, setV] = useState('');
+      const submit = (e) => { e.preventDefault(); if (v === '') return; onSave({ ...inv, saldo_atual: Number(v), ultima_atualizacao: new Date().toISOString().slice(0, 10) }, false); setV(''); };
+      return (<form onSubmit={submit} className="flex items-center gap-1">
+        <input type="number" step="0.01" value={v} onChange={e => setV(e.target.value)} placeholder="Novo saldo" aria-label={`Novo saldo de ${inv.ativo}`} className="border rounded px-3 py-2 text-sm w-32" />
+        <button className="text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-full px-3 min-h-[44px]">Atualizar</button></form>);
+    }
+
+    function ExtratoView({ lancamentos, onDelete }) {
+      const [filtro, setFiltro] = useState('');
+      const [tipoF, setTipoF] = useState('Todos');
+      const filtrados = lancamentos.filter(l => tipoF === 'Todos' || l.tipo === tipoF).filter(l =>
+        l.descricao.toLowerCase().includes(filtro.toLowerCase()) ||
+        l.categoria.toLowerCase().includes(filtro.toLowerCase())
+      );
+
+      return (
+        <div className="space-y-4">
+          <input
+            value={filtro}
+            onChange={e => setFiltro(e.target.value)}
+            placeholder="Buscar por descrição ou categoria..." aria-label="Buscar lançamentos"
+            className="w-full md:w-80 bg-white border border-slate-200 rounded px-3.5 py-2 text-sm"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            {['Todos', 'Receita', 'Despesa'].map(t => (
+              <button key={t} onClick={() => setTipoF(t)} aria-pressed={tipoF === t} className={`px-3.5 py-1.5 rounded-full text-sm font-medium border ${tipoF === t ? 'bg-m3-secContainer text-m3-onSecContainer border-transparent' : 'bg-white text-slate-600 border-slate-200'}`}>{t === 'Todos' ? 'Todos' : t + 's'}</button>
+            ))}
+            <span className="ml-auto text-sm text-slate-600">{filtrados.length} itens • Receitas <strong className="text-emerald-600">{formatBRL(filtrados.filter(l => l.tipo === 'Receita').reduce((a, l) => a + Number(l.valor || 0), 0))}</strong> • Despesas <strong>{formatBRL(filtrados.filter(l => l.tipo === 'Despesa').reduce((a, l) => a + Number(l.valor || 0), 0))}</strong></span>
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-sm min-w-[560px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr>
+                  <th className="p-3.5">Data</th>
+                  <th className="p-3.5">Descrição</th>
+                  <th className="p-3.5">Categoria</th>
+                  <th className="p-3.5">Forma</th>
+                  <th className="p-3.5 text-right">Valor</th>
+                  <th className="p-3.5 text-right"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filtrados.map(l => (
+                  <tr key={l.id} className="hover:bg-slate-50">
+                    <td className="p-3.5 text-slate-500 tabular-nums">{fmtData(l.data)}</td>
+                    <td className="p-3.5 font-medium text-slate-800">{l.descricao}</td>
+                    <td className="p-3.5 text-slate-500">{l.categoria}</td>
+                    <td className="p-3.5 text-xs text-slate-500">{l.forma_pagamento} {l.cartao ? `(${l.cartao})` : ''}</td>
+                    <td className={`p-3.5 text-right font-semibold tabular-nums ${l.tipo === 'Receita' ? 'text-emerald-600' : 'text-slate-900'}`}>
+                      {l.tipo === 'Receita' ? '+' : '-'} {formatBRL(l.valor)}
+                    </td>
+                    <td className="p-3.5 text-right">
+                      <ConfirmBtn nome={l.descricao} aviso={l.parcela && l.parcela !== '1/1' ? 'Só esta parcela será excluída; as demais continuam.' : undefined} onConfirm={() => onDelete(l.id)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 5: INVESTIMENTOS
+    // =========================================================================
+    function InvestimentosView({ investimentos, onAddOrUpdate, onDelete }) {
+      const [ativo, setAtivo] = useState('');
+      const [classe, setClasse] = useState('Renda Fixa');
+      const [objetivo, setObjetivo] = useState('');
+      const [saldo, setSaldo] = useState('');
+      const [meta, setMeta] = useState('');
+
+      const handleCreate = (e) => {
+        e.preventDefault();
+        if (!ativo || !saldo) return;
+        onAddOrUpdate({
+          id: `inv_${Date.now()}`,
+          ativo,
+          classe,
+          objetivo: objetivo || 'Patrimônio',
+          valor_investido: Number(saldo),
+          saldo_atual: Number(saldo),
+          meta_valor: Number(meta) || Number(saldo) * 2,
+          ultima_atualizacao: new Date().toISOString().slice(0, 10)
+        }, true);
+        setAtivo(''); setSaldo(''); setMeta('');
+      };
+
+      return (
+        <div className="space-y-6">
+          <form onSubmit={handleCreate} className="bg-white p-4 rounded-xl border border-slate-200 flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Ativo</label>
+              <input value={ativo} onChange={e => setAtivo(e.target.value)} placeholder="Ex: Tesouro Selic 2031" className="border rounded px-3 py-1.5 text-sm" required />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Classe</label>
+              <select value={classe} onChange={e => setClasse(e.target.value)} className="border rounded px-3 py-1.5 text-sm bg-white">
+                <option>Renda Fixa</option>
+                <option>Renda Variável</option>
+                <option>Reserva</option>
+                <option>Cripto / Outros</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Objetivo</label>
+              <input value={objetivo} onChange={e => setObjetivo(e.target.value)} placeholder="Ex: Reserva" className="border rounded px-3 py-1.5 text-sm w-32" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Saldo Atual (R$)</label>
+              <input type="number" step="0.01" value={saldo} onChange={e => setSaldo(e.target.value)} className="border rounded px-3 py-1.5 text-sm w-32" required />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Meta (R$)</label>
+              <input type="number" step="0.01" value={meta} onChange={e => setMeta(e.target.value)} className="border rounded px-3 py-1.5 text-sm w-32" />
+            </div>
+            <button type="submit" className="bg-m3-primary text-white px-4 py-1.5 rounded-full text-sm font-medium hover:bg-m3-primaryHover">
+              + Ativo
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {investimentos.map(inv => {
+              const pct = inv.meta_valor > 0 ? Math.min(100, Math.round((inv.saldo_atual / inv.meta_valor) * 100)) : 0;
+              return (
+                <div key={inv.id} className="bg-white p-5 rounded-xl border border-slate-200 flex flex-col justify-between">
+                  <div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-medium bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded">{inv.classe}</span>
+                      <span className="text-sm text-slate-600">{inv.objetivo}</span>
+                    </div>
+                    <h4 className="font-bold text-base text-slate-900 mt-2">{inv.ativo}</h4>
+                    <p className="text-2xl font-bold text-emerald-600 mt-1 tabular-nums">{formatBRL(inv.saldo_atual)}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                    <SaldoEditor inv={inv} onSave={onAddOrUpdate} />
+                    <ConfirmBtn nome={inv.ativo} aviso="O investimento e seu saldo saem do patrimônio. Não há como desfazer." onConfirm={() => onDelete(inv.id)} />
+                    </div>
+                  </div>
+                  <div className="mt-4">
+                    <div className="flex justify-between text-xs text-slate-500 mb-1">
+                      <span>Progresso da Meta ({pct}%)</span>
+                      <span>{formatBRL(inv.meta_valor)}</span>
+                    </div>
+                    <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                      <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${pct}%` }}></div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 6: EMPRÉSTIMOS E AMORTIZAÇÃO
+    // =========================================================================
+    function EmprestimosView({ emprestimos, onPayInstallment, onAdd, onDelete }) {
+      const [extraAmort, setExtraAmort] = useState(1000);
+
+      return (
+        <div className="space-y-6">
+          <NewLoanForm onAdd={onAdd} />
+          {emprestimos.map(emp => {
+            const pct = emp.parcelas_totais > 0 ? Math.round((emp.parcelas_pagas / emp.parcelas_totais) * 100) : 0;
+            const parcelasEconomizadas = emp.valor_parcela > 0 ? Math.floor(extraAmort / (emp.valor_parcela)) : 0;
+
+            return (
+              <div key={emp.id} className="bg-white p-6 rounded-xl border border-slate-200 space-y-5">
+                <div className="flex flex-wrap justify-between items-start gap-4">
+                  <div>
+                    <span className="text-xs font-semibold uppercase text-slate-500">Contrato Ativo</span>
+                    <h3 className="text-xl font-bold text-slate-900">{emp.contrato}</h3>
+                    <div className="-ml-3"><ConfirmBtn nome={emp.contrato} aviso="O contrato e o saldo devedor saem do painel e das despesas mensais." onConfirm={() => onDelete(emp.id)} /></div>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Parcela: <strong>{formatBRL(emp.valor_parcela)}</strong> • Taxa: {emp.taxa_mensal}% a.m. • Vence dia {emp.dia_vencimento}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-xs text-slate-500 block">Saldo Devedor Atual</span>
+                    <span className="text-2xl font-bold text-slate-900 tabular-nums">{formatBRL(emp.saldo_devedor)}</span>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                    <span>Parcelas Quitadas: {emp.parcelas_pagas} de {emp.parcelas_totais}</span>
+                    <span>{pct}% concluído</span>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+                    <div className="bg-indigo-600 h-full rounded-full" style={{ width: `${pct}%` }}></div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-100">
+                  <div className="flex items-center gap-3 bg-slate-50 px-3.5 py-2 rounded-lg border border-slate-200 text-xs">
+                    <span>Simular amortização extra de R$</span>
+                    <input type="number" value={extraAmort} onChange={e => setExtraAmort(Number(e.target.value))} className="w-24 border rounded px-2 py-1 bg-white font-semibold" />
+                    <span className="text-emerald-700 font-medium">≈ {parcelasEconomizadas} parcelas (estimativa simples, sem juros)</span>
+                  </div>
+
+                  <button
+                    onClick={() => onPayInstallment(emp)}
+                    className="bg-m3-primary hover:bg-m3-primaryHover text-white px-5 py-2 rounded-full text-sm font-medium"
+                  >
+                    Registrar Pagamento da Parcela ({emp.parcelas_pagas + 1}/{emp.parcelas_totais})
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // TELA 7: CONFIGURAÇÃO GOOGLE SHEETS
+    // =========================================================================
+    function ConfigView({ scriptUrl, apiToken, onSave, onResetDemo }) {
+      const [url, setUrl] = useState(scriptUrl);
+      const [token, setToken] = useState(apiToken);
+
+      return (
+        <div className="max-w-2xl bg-white p-6 rounded-xl border border-slate-200 space-y-5">
+          <div>
+            <h3 className="font-bold text-lg text-slate-900">Conexão com Planilha Google (Apps Script)</h3>
+            <p className="text-sm text-slate-500 mt-1">
+              Suas credenciais ficam salvas apenas no navegador deste dispositivo (<code>localStorage</code>) e nunca são expostas no GitHub.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">URL do App da Web (Google Apps Script)</label>
+              <input
+                value={url}
+                onChange={e => setUrl(e.target.value)}
+                placeholder="https://script.google.com/macros/s/.../exec"
+                className="w-full border border-slate-300 rounded px-3.5 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Token de Segurança (API_TOKEN)</label>
+              <input
+                type="password"
+                value={token}
+                onChange={e => setToken(e.target.value)}
+                placeholder="Mesma senha definida no Code.gs"
+                className="w-full border border-slate-300 rounded px-3.5 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap justify-between items-center gap-3 pt-4 border-t border-slate-100">
+            <button onClick={onResetDemo} className="text-xs text-slate-500 hover:text-slate-800 underline">
+              Restaurar dados de demonstração
+            </button>
+            <button
+              onClick={() => onSave(url.trim(), token.trim())}
+              className="bg-m3-primary hover:bg-m3-primaryHover text-white px-5 py-2 rounded-full text-sm font-medium"
+            >
+              Salvar e Sincronizar Planilha
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // MODAL NOVO LANÇAMENTO (COM PARCELAMENTO AUTOMÁTICO)
+    // =========================================================================
+    function NewTransactionModal({ mesRef, cartoes, onClose, onSave }) {
+      useEscape(onClose);
+      const [tipo, setTipo] = useState('Despesa');
+      const [descricao, setDescricao] = useState('');
+      const [categoria, setCategoria] = useState('Alimentação');
+      const [forma, setForma] = useState('Cartão de Crédito');
+      const [cartao, setCartao] = useState(cartoes[0]?.nome || '');
+      const [valor, setValor] = useState('');
+      const [parcelas, setParcelas] = useState(1);
+      const hoje = new Date().toISOString().slice(0, 10);
+      const [dataTx, setDataTx] = useState(hoje.slice(0, 7) === mesRef ? hoje : `${mesRef}-01`);
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        if (!descricao || !valor) return;
+
+        const numParcelas = forma === 'Cartão de Crédito' ? Math.max(1, Number(parcelas)) : 1;
+        const total = Number(valor);
+        const valorParcela = Number((total / numParcelas).toFixed(2));
+        const dia = Number(dataTx.slice(8, 10));
+        const cartaoObj = cartoes.find(c => c.nome === cartao);
+        let baseMes = dataTx.slice(0, 7);
+        if (forma === 'Cartão de Crédito' && cartaoObj && dia > Number(cartaoObj.dia_fechamento)) baseMes = addMonthsToRef(baseMes, 1);
+        const records = [];
+        for (let i = 0; i < numParcelas; i++) {
+          const targetMes = addMonthsToRef(baseMes, i);
+          const v = i === numParcelas - 1 ? Number((total - valorParcela * (numParcelas - 1)).toFixed(2)) : valorParcela;
+          records.push({
+            id: `tx_${Date.now()}_${i}`,
+            data: i === 0 ? dataTx : `${targetMes}-${String(Math.min(dia, 28)).padStart(2, '0')}`,
+            mes_ref: targetMes,
+            descricao,
+            categoria,
+            tipo,
+            forma_pagamento: forma,
+            cartao: forma === 'Cartão de Crédito' ? cartao : '',
+            parcela: numParcelas > 1 ? `${i + 1}/${numParcelas}` : '1/1',
+            valor: v,
+            status: forma === 'Cartão de Crédito' ? 'Fatura Aberta' : 'Confirmado'
+          });
+        }
+        onSave(records);
+        onClose();
+      };
+
+      return (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <form onSubmit={handleSubmit} className="bg-m3-containerHigh rounded-m3-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex justify-between items-center border-b pb-3">
+              <h3 className="font-bold text-lg">Novo Lançamento</h3>
+              <button type="button" onClick={onClose} className="text-slate-500 text-xl font-bold">&times;</button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {['Despesa', 'Receita'].map(t => (
+                <button
+                  type="button"
+                  key={t}
+                  onClick={() => setTipo(t)}
+                  className={`py-2 rounded-full text-sm font-medium border ${tipo === t ? 'bg-m3-secContainer text-m3-onSecContainer border-transparent' : 'bg-white text-slate-600 border-slate-300'}`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Descrição</label>
+              <input value={descricao} onChange={e => setDescricao(e.target.value)} required className="w-full border rounded px-3 py-2 text-sm" placeholder="Ex: Almoço / Freelance" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Categoria</label>
+                <select value={catValue(categoria)} onChange={e => setCategoria(e.target.value)} className="w-full border rounded px-3 py-2 text-sm bg-white">{getCategorias().map(c => <option key={c} value={c}>{c}</option>)}</select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Valor Total (R$)</label>
+                <input type="number" step="0.01" value={valor} onChange={e => setValor(e.target.value)} required className="w-full border rounded px-3 py-2 text-sm" />
+              </div>
+            </div>
+
+            {tipo === 'Despesa' && (
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-slate-600 mb-1">Pagamento</label>
+                  <select value={forma} onChange={e => setForma(e.target.value)} className="w-full border rounded px-3 py-2 text-sm bg-white">
+                    <option>Cartão de Crédito</option>
+                    <option>PIX</option>
+                    <option>Débito</option>
+                  </select>
+                </div>
+                {forma === 'Cartão de Crédito' && (
+                  <div>
+                    <label className="block text-sm font-medium text-slate-600 mb-1">Parcelas</label>
+                    <input type="number" min="1" max="36" value={parcelas} onChange={e => setParcelas(e.target.value)} className="w-full border rounded px-3 py-2 text-sm" />
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-slate-600 mb-1">Data da compra</label>
+              <input type="date" value={dataTx} onChange={e => setDataTx(e.target.value)} className="w-full border rounded px-3 py-2 text-sm" required />
+            </div>
+            {tipo === 'Despesa' && forma === 'Cartão de Crédito' && (
+              <div>
+                <label className="block text-sm font-medium text-slate-600 mb-1">Cartão</label>
+                <select value={cartao} onChange={e => setCartao(e.target.value)} className="w-full border rounded px-3 py-2 text-sm bg-white">
+                  {cartoes.map(c => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+                </select>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-3 border-t">
+              <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-slate-600">Cancelar</button>
+              <button type="submit" className="px-5 py-2 text-sm font-medium bg-m3-primary text-white rounded-full hover:bg-m3-primaryHover">Salvar</button>
+            </div>
+          </form>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
